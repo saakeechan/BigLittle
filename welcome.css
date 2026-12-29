@@ -1,0 +1,55 @@
+[hidden],.welcome nav,.welcome header .row,.welcome .tools,.welcome #results,.setup .hero,body:not(.welcome) #entry{display:none}
+.welcome header .wrap{height:76px;padding:0}
+.welcome:not(.setup) main{display:grid;grid-template-columns:1.18fr 1fr;gap:7%;align-items:center;max-width:1130px;min-height:calc(100dvh - 80px);padding:48px 0}
+.welcome .hero{margin:0;padding:45px 8% 280px}
+.welcome .hero:before{mask-image:linear-gradient(0deg,black,transparent 75%)}
+.welcome .hero canvas{width:96%;height:auto;top:auto;bottom:5%;right:2%;opacity:1;transform:none}
+.welcome .hero h1,.welcome .hero p{max-width:none}
+#entry{width:100%;max-width:430px;margin:auto}
+#entry h2{font-size:34px;letter-spacing:-1.4px;line-height:1.15;margin:16px 0}
+#entry p{margin-bottom:24px}
+#entry label{gap:8px}
+#entry small{font-weight:450;line-height:1.5}
+#entry input,#entry select{padding:14px;height:auto}
+#entry input:focus,#entry select:focus,#entry textarea:focus{outline:2px solid #fa9158;outline-offset:1px}
+#entry .primary{padding:15px 20px;font-size:15px}
+.access button{width:100%;margin:4px 0 10px}
+.access .alternate{color:#ad4515;margin-top:20px}
+.access small{display:block;text-align:center}
+.setup #entry{max-width:640px;padding:36px 0 70px}
+.setup form{background:white;border:1px solid #e2e1dd;border-radius:18px;padding:clamp(18px,4vw,34px)}
+.progress,.feed-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.progress{margin-bottom:14px;color:#656660}
+.progress button,.feed-heading button{font-size:14px;color:#ad4515}
+.steps{display:flex;gap:6px;margin-bottom:24px}
+.steps span{flex:1;height:5px;background:#e9e8e4;border-radius:5px}
+.steps .done{background:#f26829}
+.setup .actions{justify-content:flex-end;margin-top:28px}
+.setup .actions button:first-child{margin-right:auto}
+.setup .actions button:only-child{margin-right:0}
+.goal-list{border:0;margin:0;padding:0}
+.goal-list label{padding:16px;border:1px solid #deded9;border-radius:12px;margin:10px 0}
+.goal-list label:has(:checked){background:#fff3e9;border-color:#ee854f}
+.goal-list label span{display:grid;gap:3px;font-weight:650;font-size:16px}
+.goal-list input{flex:none}
+.setup fieldset input{flex:none}
+.feed-heading h2{font-size:23px}
+@media(max-width:900px){
+ .welcome:not(.setup) main{display:block;min-height:0;padding:24px 0 48px}
+ .welcome .hero{padding:24px;margin:0 auto 32px;max-width:600px}
+ .welcome .hero canvas{width:42%;bottom:10%;right:0}
+ .welcome .hero p{max-width:60%}
+ .welcome .hero h1{font-size:34px}
+ nav{gap:14px}
+}
+@media(max-width:710px){
+ nav{gap:5px}
+ nav button{gap:4px;font-size:13px}
+ nav svg{width:16px}
+ .welcome .hero{padding:18px}
+ .welcome .hero canvas{width:39%;bottom:4%}
+ .welcome .hero h1{font-size:28px}
+ .setup .actions{gap:10px}
+ #entry .primary{padding:13px}
+}
+@media(max-width:390px){nav svg{display:none}.setup .actions button{font-size:13px}}
