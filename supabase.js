@@ -31,9 +31,9 @@ const supabase=(()=>{
 
  const provider='linkedin_oidc'
  return {
-   async hasLinkedIn(){
+   async linkedInIdentity(){
      const user=await request('/auth/v1/user')
-     return user.identities?.some(identity=>identity.provider===provider)===true
+     return user.identities?.find(identity=>identity.provider===provider)
    },
    async linkedInAuthorization(redirectTo){
      if(!token)throw new Error('Sign in to connect LinkedIn.')

@@ -223,11 +223,37 @@ function linkedInStatus(button,connected,message=''){
  button.lastElementChild.textContent=connected?'LinkedIn connected':'Connect LinkedIn'
  button.parentElement.querySelector('[role=status]').textContent=message
 }
+function linkedInProfileUrl(identity){
+ const data=identity.identity_data||{}
+ // Only use a public profile URL or vanity name supplied by LinkedIn.
+ for(const link of [data.profile,data.publicProfileUrl,data.public_profile_url]){
+   if(typeof link!=='string')continue
+   const match=link.trim().match(/^https:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([\p{L}\p{N}_-]+)\/?(?:[?#].*)?$/iu)
+   if(match)return 'https://www.linkedin.com/in/'+match[1]+'/'
+ }
+ const handle=data.vanityName||data.vanity_name
+ if(typeof handle==='string'&&/^[\p{L}\p{N}_-]+$/u.test(handle)){
+   return 'https://www.linkedin.com/in/'+handle+'/'
+ }
+ return ''
+}
+function showLinkedInIdentity(button,identity,newConnection=false){
+ if(!identity)return linkedInStatus(button,false)
+ const field=button.parentElement.querySelector('input[name="linkedin"]')
+ const url=linkedInProfileUrl(identity)
+ if(url&&(newConnection||!field.value.trim())){
+   field.value=url
+   field.setCustomValidity('')
+   field.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ linkedInStatus(button,true,field.value.trim()?'':'LinkedIn didn’t share your public URL. Paste it below to share your profile.')
+ button.parentElement.querySelector('.find-linkedin').hidden=Boolean(url)
+}
 async function checkLinkedIn(container){
  const button=container.querySelector('.linkedin-control button')
  button.disabled=true
  try{
-   linkedInStatus(button,await supabase.hasLinkedIn())
+   showLinkedInIdentity(button,await supabase.linkedInIdentity())
  }catch{
    linkedInStatus(button,false,'Couldn’t check your connection. Try again.')
  }
@@ -263,8 +289,9 @@ async function connectLinkedIn(button){
    if(popup.closed)return linkedInStatus(button,false,'Connection canceled.')
    popup.location.replace(address)
    const result=await waitForLinkedIn(popup)
-   const connected=await supabase.hasLinkedIn()
-   linkedInStatus(button,connected,connected?'':result==='closed'?'Connection canceled.':'LinkedIn was not connected. Try again.')
+   const identity=await supabase.linkedInIdentity()
+   if(identity)showLinkedInIdentity(button,identity,true)
+   else linkedInStatus(button,false,result==='closed'?'Connection canceled.':'LinkedIn was not connected. Try again.')
  }catch(error){
    const message=/provider|manual linking|identity linking/i.test(error.message)
      ?'LinkedIn connection is unavailable. Enable LinkedIn (OIDC) and manual linking in Supabase.'
@@ -282,6 +309,7 @@ function profileControl(key,profile){
      <button type="button" class="outline" onclick="connectLinkedIn(this)"><span class="linkedin-mark" aria-hidden="true">in</span><span>Connect LinkedIn</span></button>
      <small role="status"></small>
      <label>LinkedIn profile URL (optional)<input name="linkedin" inputmode="url" placeholder="https://www.linkedin.com/in/…" value="${escape(value)}"></label>
+     <a class="find-linkedin" href="https://www.linkedin.com/public-profile/settings/" target="_blank" rel="noopener noreferrer" hidden>Find my public profile URL ↗</a>
    </div>`
    let control='<input name="'+key+'" value="'+escape(value)+'">'
    if(key==='major')control=`<input name="major" list="major-options" placeholder="Select or enter your major" value="${escape(value)}"><datalist id="major-options">${majors.map(name=>'<option value="'+escape(name)+'"></option>').join('')}</datalist>`
