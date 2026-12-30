@@ -113,6 +113,7 @@ function setupStep(index){
    Object.assign(draft,values)
    return true
  }
+ if(keys.includes('linkedin'))checkLinkedIn(form)
  $('#back').onclick=()=>{
    if(index===0)return signOut()
    if(saveStep())setupStep(index-1)
@@ -152,4 +153,11 @@ function feed(){
  const projectsSection=section('Projects with open roles','Projects',pitches.slice(0,4).map(p=>card(p.id,true)))
  $('#results').innerHTML=matchPrompt()+peopleSection+projectsSection
 }
-login()
+if(new URLSearchParams(location.search).get('linkedin')==='return'){
+ // Only the opener's authenticated user lookup can confirm the connection.
+ const error=new URLSearchParams(location.hash.slice(1)).get('error')||new URLSearchParams(location.search).get('error')
+ history.replaceState(null,'',location.pathname)
+ window.opener?.postMessage({type:'linkedin-return',failed:Boolean(error)},location.origin)
+ window.close()
+ entry.textContent='Return to BigLittle to check your LinkedIn connection.'
+}else login()

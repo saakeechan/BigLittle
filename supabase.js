@@ -12,7 +12,7 @@ const supabase=(()=>{
    const headers={apikey:key,'Content-Type':'application/json'}
    if(token)headers.Authorization='Bearer '+token
    const response=await fetch(url+path,{
-     method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal
+     method:body===undefined?'GET':'POST',headers,body:JSON.stringify(body),cache:'no-store',signal
    })
    if(response.status===204)return
    const result=await response.json()
@@ -29,7 +29,23 @@ const supabase=(()=>{
    return result
  }
 
+ const provider='linkedin_oidc'
  return {
+   async hasLinkedIn(){
+     const user=await request('/auth/v1/user')
+     return user.identities?.some(identity=>identity.provider===provider)===true
+   },
+   async linkedInAuthorization(redirectTo){
+     if(!token)throw new Error('Sign in to connect LinkedIn.')
+     const params=new URLSearchParams({provider,redirect_to:redirectTo,skip_http_redirect:'true'})
+     const result=await request('/auth/v1/user/identities/authorize?'+params)
+     const target=new URL(result.url)
+     const linkedInOrigins=['https://api.linkedin.com','https://www.linkedin.com']
+     if(!linkedInOrigins.includes(target.origin)||target.pathname!=='/oauth/v2/authorization'){
+       throw new Error('Unexpected authorization address.')
+     }
+     return target.href
+   },
    async login(register,credentials){
      const path=register?'signup':'token?grant_type=password'
      const result=await request('/auth/v1/'+path,credentials)

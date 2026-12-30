@@ -218,10 +218,71 @@ function openItem(i,review=null){
  show(`<div data-match-profile="${i}">${profileHeader(i)}</div><p>${escape(p.bio)}</p>${links?'<div class="links">'+links+'</div>':''}
  ${controls}${projects}${details}`)
 }
+function linkedInStatus(button,connected,message=''){
+ button.disabled=connected
+ button.lastElementChild.textContent=connected?'LinkedIn connected':'Connect LinkedIn'
+ button.parentElement.querySelector('[role=status]').textContent=message
+}
+async function checkLinkedIn(container){
+ const button=container.querySelector('.linkedin-control button')
+ button.disabled=true
+ try{
+   linkedInStatus(button,await supabase.hasLinkedIn())
+ }catch{
+   linkedInStatus(button,false,'Couldn’t check your connection. Try again.')
+ }
+}
+function waitForLinkedIn(popup){
+ return new Promise(resolve=>{
+   function finish(result){
+     clearInterval(timer)
+     window.removeEventListener('message',receive)
+     resolve(result)
+   }
+   function receive(event){
+     if(event.origin===location.origin&&event.source===popup&&event.data?.type==='linkedin-return'){
+       finish(event.data.failed?'failed':'returned')
+     }
+   }
+   window.addEventListener('message',receive)
+   const timer=setInterval(()=>{if(popup.closed)finish('closed')},500)
+ })
+}
+async function connectLinkedIn(button){
+ if(!['https:','http:'].includes(location.protocol)){
+   return linkedInStatus(button,false,'Open BigLittle through its web address to connect LinkedIn.')
+ }
+ const popup=window.open('about:blank','_blank','popup,width=520,height=720')
+ if(!popup)return linkedInStatus(button,false,'Allow popups for BigLittle and try again.')
+ button.disabled=true
+ button.parentElement.querySelector('[role=status]').textContent='Complete authorization in the LinkedIn window.'
+ try{
+   const redirect=new URL(location.pathname,location.origin)
+   redirect.searchParams.set('linkedin','return')
+   const address=await supabase.linkedInAuthorization(redirect.href)
+   if(popup.closed)return linkedInStatus(button,false,'Connection canceled.')
+   popup.location.replace(address)
+   const result=await waitForLinkedIn(popup)
+   const connected=await supabase.hasLinkedIn()
+   linkedInStatus(button,connected,connected?'':result==='closed'?'Connection canceled.':'LinkedIn was not connected. Try again.')
+ }catch(error){
+   const message=/provider|manual linking|identity linking/i.test(error.message)
+     ?'LinkedIn connection is unavailable. Enable LinkedIn (OIDC) and manual linking in Supabase.'
+     :error.message
+   linkedInStatus(button,false,message)
+ }finally{
+   popup.close()
+ }
+}
 function profileControl(key,profile){
    const label=fields[key]
    const value=profile[key]
    if(key==='goal')return goalControl(profile)
+   if(key==='linkedin')return `<div class="linkedin-control">
+     <button type="button" class="outline" onclick="connectLinkedIn(this)"><span class="linkedin-mark" aria-hidden="true">in</span><span>Connect LinkedIn</span></button>
+     <small role="status"></small>
+     <label>LinkedIn profile URL (optional)<input name="linkedin" inputmode="url" placeholder="https://www.linkedin.com/in/…" value="${escape(value)}"></label>
+   </div>`
    let control='<input name="'+key+'" value="'+escape(value)+'">'
    if(key==='major')control=`<input name="major" list="major-options" placeholder="Select or enter your major" value="${escape(value)}"><datalist id="major-options">${majors.map(name=>'<option value="'+escape(name)+'"></option>').join('')}</datalist>`
    if(key==='interests')control=`<input name="interests" placeholder="Robotics, film editing, finance…" value="${escape(value)}">`
@@ -267,6 +328,7 @@ function edit(){
      openItem(viewer)
    })
  })
+ checkLinkedIn(dialog)
 }
 function compose(i){
  const topic='Mentorship or collaboration'
