@@ -10,7 +10,7 @@
 #entry p{margin-bottom:24px}
 #entry label{gap:8px}
 #entry small{font-weight:450;line-height:1.5}
-#entry input,#entry select{padding:14px;height:auto}
+#entry input:not([type=checkbox]),#entry select{padding:14px;height:auto}
 #entry input:focus,#entry select:focus,#entry textarea:focus{outline:2px solid #fa9158;outline-offset:1px}
 #entry .primary{padding:15px 20px;font-size:15px}
 .access button{width:100%;margin:4px 0 10px}

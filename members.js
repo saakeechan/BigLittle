@@ -1,38 +1,14 @@
-﻿const stages=['Freshman','Junior','Master’s · Thesis','PhD Student','Professor']
+const stages=['Freshman','Sophomore','Junior','Senior','Master’s · Thesis','PhD Student','Professor']
+const majors=['Mechanical Engineering','Electrical Engineering','Aerospace Engineering','Business','Film']
 const roles=['Offering mentorship','Seeking mentorship','Collaborate']
 const profileLinks={website:'Personal website',linkedin:'LinkedIn',scholar:'Google Scholar'}
-const projectTags=['VIP','Research','Personal project','Thesis']
+const projectTags=['Research','Personal project']
+const researchTypes=['VIP','Thesis']
+function projectCategories(tags){
+ const categories=new Set(tags)
+ if(researchTypes.some(type=>categories.has(type)))categories.add('Research')
+ return [...projectTags,...researchTypes].filter(tag=>categories.has(tag))
+}
 const fields={
- name:'Name', stage:'Academic stage', roles:'Community activity', ...profileLinks, bio:'Introduction', skills:'Skills', interests:'Technical interests', completed:'Courses taken', current:'Current courses or training', hobbies:'Hobbies', goals:'Future goals', offer:'I can help with', need:'I’m looking for', availability:'Availability', team:'Clubs and teams'
+ name:'Name', major:'Major', stage:'Academic stage', goal:'Community activity', ...profileLinks, bio:'Introduction', skills:'Skills', interests:'Fields of interest', completed:'Courses taken', current:'Current courses or training', hobbies:'Hobbies', goals:'Future goals', offer:'I can help with', need:'I’m looking for', team:'Clubs and teams'
 }
-function member(name,stage,role,bio,skills,interests,completed,current,hobbies,goals,offer,need,availability,team,project,type,work,task){
- const tag=['Personal project','VIP','Thesis','Research'][type]
- return {name,stage:stages[stage],roles:[roles[role]],bio,skills,interests,completed,current,hobbies,goals,offer,need,availability,team,project,tags:[tag],work,task}
-}
-const people=[
-member('Ethan Brooks',2,0,'Working on lightweight suspension systems. Happy to help with FEA and design reviews.','ANSYS, SolidWorks, FEA','Vehicle dynamics, Fatigue','Mechanics of Materials, Machine Design','Advanced Finite Elements','Climbing, Film photography, Cycling','Build a lighter race car. Work in motorsport R&D.','Walk through mesh convergence on your first part.','A second pair of eyes on my thesis test fixture.','Fridays · 1 hr/week','Formula SAE','Race car suspension uprights',2,'Compare machined upright geometries using measured cornering loads.','Help compare strain gauge readings against the simulation.'),
-member('Maya Chen',1,2,'Building a robotic gripper with our VIP team. Looking for someone into mechanisms.','CAD, Robotics, 3D printing','Compliant mechanisms, Soft robotics','Dynamics, Engineering Graphics','Kinematics, Manufacturing','Ceramics, Bouldering, Cooking','Design assistive robots. Lead a campus design team.','Print fits and tolerances for moving parts.','A teammate to prototype fingertip linkages.','Tuesdays · 3 hrs/week','Robotics VIP','Adaptive robotic gripper',1,'Design fingers that conform to irregular objects using one actuator.','Build a cardboard linkage and measure its range of motion. Beginners welcome.'),
-member('Arjun Mehta',3,0,'Studying heat transfer in compact cooling systems. I mentor students getting started in CFD.','CFD, Fluent, MATLAB','Thermal systems, Fluid mechanics','Heat Transfer, Turbulence','Experimental Uncertainty Workshop','Cricket, Jazz guitar, Hiking','Lead a thermal lab. Develop low-energy cooling.','Set boundary conditions and check energy balances.','Students interested in validating flow models.','Mondays · 1 hr/week','Thermal Fluids Lab','Microchannel cooling plates',3,'Study the tradeoff between pressure drop and heat removal.','Plot temperature profiles from lab data and compare them with CFD results.'),
-member('Olivia Reed',0,1,'Designing my first wind turbine and looking for guidance on blade geometry and testing.','Fusion 360, Prototyping','Wind energy, Aerodynamics','Introduction to Engineering','Statics, Engineering Drawing','Running, Sketching, Piano','Join a wind energy lab. Build a working microturbine.','Make quick foam models and record test results.','A mentor to review my blade pitch test plan.','Weekends · 2 hrs/week','Energy Club','Desktop wind turbine',0,'Compare blade angles on a small fan-driven rotor.','Review the hub model or help plan a repeatable speed test.'),
-member('Noah Davis',0,2,'Putting together a small solar car. I’d love a build partner for the chassis and drivetrain.','Onshape, Laser cutting','Solar vehicles, Drivetrains','Engineering Design','Statics, Materials Science','Soccer, Surfing, Bass guitar','Race a solar car. Learn composite fabrication.','Draft flat parts for laser cutting.','A partner for weekend drivetrain builds.','Saturdays · 2 hrs/week','Solar Racing','Solar sprint chassis',0,'Build a lightweight chassis with adjustable axle spacing.','Sketch motor mounts and compare two gear ratios. Beginners welcome.'),
-member('Sofia Patel',2,1,'Testing recycled composites for my thesis and looking for advice on fatigue analysis.','Composites, Fatigue, MATLAB','Fracture mechanics, Sustainability','Material Science, Solid Mechanics','Composite Structures','Dance, Baking, Tennis','Publish my fatigue data. Design recyclable aircraft parts.','Explain tensile tests and specimen preparation.','Guidance interpreting scatter in fatigue life.','Wednesdays · 2 hrs/week','Materials Lab','Recycled fiber fatigue',2,'Measure fatigue life across different recycled fiber fractions.','Help organize test curves or review the statistical approach.'),
-member('Lucas Miller',1,0,'I work on our rover’s drivetrain and can help you go from a CAD sketch to a machined part.','Machining, CAD, Gears','Off-road vehicles, Gear trains','Statics, Dynamics','Machine Design, Vibrations','Kayaking, Chess, Woodworking','Lead rover integration. Become a tooling engineer.','Review drawings and bearing fits.','Someone interested in gearbox vibration testing.','Thursdays · 2 hrs/week','Planetary Rover VIP','Rover wheel gearbox',1,'Package a reduction stage inside a compact wheel hub.','Check shaft clearances in the assembly or log vibration data.'),
-member('Nina Ellis',3,2,'Exploring how prosthetic feet store energy. Join me in building a new gait test fixture.','Biomechanics, FEA, CAD','Rehabilitation, Elastic structures','Continuum Mechanics, Biomechanics','Motion Capture Workshop','Pottery, Swimming, Reading','Run a biomechanics lab. Create affordable prosthetics.','Choose load cases and plan a mechanical experiment.','A student to model adjustable fixture components.','Fridays · 3 hrs/week','Human Motion Lab','Prosthetic foot test rig',3,'Reproduce part of the walking cycle to measure elastic energy return.','Model an adjustable heel bracket with guidance in the lab.'),
-member('Alex Morgan',1,1,'Building a mountain bike suspension linkage. I’d love a design review and a hands-on VIP role.','SolidWorks, MATLAB, 3D printing','Suspension design, Robotics, Manufacturing','Statics, Dynamics, Mechanics of Materials, Thermodynamics','Machine Design, Fluid Mechanics','Mountain biking, Photography, Guitar','Join a robotics VIP team. Become a mechanical design engineer.','CAD assemblies, motion studies and printing prototypes.','A mentor to review my pivot loads and a team that needs help building mechanisms.','Weekends · 3 hrs/week','ASME student chapter','Bike suspension linkage',0,'Prototype a four-bar linkage and plot wheel travel against shock compression.','Review the pivot loads or help model the rocker arm.'),
-{
- name:'Ziwon Yoon',stage:stages[2],roles:['Collaborate','Offering mentorship'],
- bio:'I’m looking for students to help test our humanoid robot’s knee and ankle joints. I can show you how to set up a repeatable bench test.',
- skills:'Hardware testing, MATLAB, Instrumentation',interests:'Humanoid robotics, Actuator design',
- completed:'Dynamics, Mechatronics, Machine Design',current:'Robot Control',
- offer:'Guidance on sensor calibration and reading actuator test data.',
- need:'Help running tests, checking fixtures and comparing sensor logs.',
- availability:'Thursdays · 2 hrs/week',team:'Humanoid Robotics VIP'
-},{
- name:'Lu Gan',stage:'Professor',roles:['Collaborate','Offering mentorship'],
- bio:'I’m looking for a student with diffusion model experience to explore how autonomous vehicles can predict several possible paths through an intersection.',
- skills:'Autonomous driving, Diffusion models, Robotics',
- interests:'Trajectory prediction, Motion planning',
- offer:'Guidance on designing experiments and evaluating predictions against recorded driving data.',
- need:'A research collaborator to prototype and evaluate a diffusion model for vehicle trajectories.'
-}]
-

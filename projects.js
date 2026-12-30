@@ -2,65 +2,6 @@ function opening(title,experience,capacity=1,filled=0){
  return {title,experience,capacity,filled,applications:[]}
 }
 
-function initialProjects(){
- const titles=['Test engineer','Mechanism designer','Thermal analyst','Design reviewer',
-   'Drivetrain builder','Fatigue analyst','Gearbox designer','Fixture designer','Mechanical engineer']
- const projects={}
- people.forEach((p,id)=>{
-   if(!p.project)return
-   projects[id]={id,owner:id,title:p.project,description:p.work,tags:p.tags||[],type:p.type,
-     openings:[opening(titles[id],p.task,2)]}
- })
- const bike=projects[8]
- if(bike&&bike.title==='Bike suspension linkage'){
-   bike.openings=[
-     opening('Mechanical engineer','FEA experience with pivot loads and stress concentrations.',2),
-     opening('Makerspace helper','Print linkage prototypes and assemble the test fixture.',4,2),
-     opening('Electrical engineer','Embedded systems experience to log wheel travel with a position sensor.',1)
-   ]
-   bike.openings[1].applications.push({member:4,status:'Pending',
-     message:'I can laser-cut the fixture plates and check the mounting holes against your CAD model.'})
- }
- return projects
-}
-
-function prepareProjects(){
- state.projects??=initialProjects()
- for(const pitch of Object.values(state.projects)){
-   if(!pitch.tags){
-     const tag=pitch.type==='VIP project'?'VIP':pitch.type
-     pitch.tags=projectTags.includes(tag)?[tag]:[]
-   }
-   delete pitch.type
- }
- if(state.humanoidPitchId===undefined)addHumanoidPitch()
- if(state.drivingPitchId===undefined){
-   const id=nextProjectId()
-   state.drivingPitchId=id
-   state.projects[id]={
-     id,owner:10,title:'Diffusion models for autonomous driving',tags:['Research'],
-     description:'Can a diffusion model predict several plausible paths for a car approaching an intersection? We’ll compare its predictions with recorded trajectories and a baseline model in simulation.',
-     openings:[opening('Student researcher','Experience training diffusion models in Python or PyTorch. You’ll generate candidate paths and evaluate how well they capture turns and lane changes.')]
-   }
- }
-}
-function addHumanoidPitch(){
- const id=nextProjectId()
- state.humanoidPitchId=id
- state.projects[id]={
-   id,owner:9,title:'Humanoid robot hardware testing',tags:['VIP','Research'],
-   description:'Help us test knee and ankle actuators on a bench rig. We’ll compare commanded and measured joint angles under different loads to find where the robot loses accuracy.',
-   openings:[
-     opening('Hardware test assistant','Run repeatable joint cycles with a mentor and record temperature and position. Beginners welcome.',4,2),
-     opening('Mechanical engineer','Check fixture stiffness and inspect mounting points for play between runs.',2),
-     opening('Embedded systems engineer','Synchronize encoder readings with motor current logs. Experience with microcontrollers preferred.',1)
-   ]
- }
-}
-function nextProjectId(){
- return Math.max(8,...Object.keys(state.projects).map(Number))+1
-}
-
 function projectsBy(owner){
  return Object.values(state.projects).filter(pitch=>pitch.owner===owner)
 }
@@ -75,7 +16,9 @@ function projectBadge(pitch){
  return '<div class="badges">'+pitch.tags.map(tag=>'<span class="badge b2">'+escape(tag)+'</span>').join('')+'</div>'
 }
 function tagChoices(selected){
- return projectTags.map(tag=>`<label><input type="checkbox" name="tags" value="${tag}" ${selected.includes(tag)?'checked':''}>${tag}</label>`).join('')
+ const choice=tag=>`<label><input type="checkbox" name="tags" value="${tag}" ${selected.includes(tag)?'checked':''}>${tag}</label>`
+ return `<div class="tag-choices">${projectTags.map(choice).join('')}</div>
+ <small>Research types</small><div class="tag-choices">${researchTypes.map(choice).join('')}</div>`
 }
 function projectTagFilters(){
  return `<div class="tag-choices" role="group" aria-label="Project tags">
@@ -114,7 +57,7 @@ function viewProject(id){
  }).join('')
  show(`${identity(pitch.owner)}${projectBadge(pitch)}
  <h2 class="project">${escape(pitch.title)}</h2><p>${escape(pitch.description)}</p>
- <small>${escape([owner.team,owner.availability].filter(Boolean).join(' · '))}</small>
+ ${owner.team?'<small>'+escape(owner.team)+'</small>':''}
  <div class="actions"><button class="outline" onclick="openItem(${pitch.owner})">View proposer</button>
  ${mine?'<button onclick="pitchProject('+id+')">Edit pitch</button>':''}</div>
  <h3 class="project">Project roles</h3>${openings}`)
@@ -151,7 +94,7 @@ function pitchProject(id){
  const pitch=existing||{tags:[],openings:[opening('','')]}
  show(`<h2>${existing?'Edit pitch':'Pitch a project'}</h2>
  <form><label>Project title<input name="projectTitle" required pattern=".*\\S.*" value="${escape(pitch.title)}"></label>
- <fieldset><legend>Project tags</legend><small>Select all that apply.</small><div class="tag-choices">${tagChoices(pitch.tags)}</div></fieldset>
+ <fieldset><legend>Project categories</legend>${tagChoices(pitch.tags)}</fieldset>
  <label>Brief description<textarea name="description" required maxlength="600" placeholder="What are you building and why?">${escape(pitch.description)}</textarea></label>
  <h3>Roles you need</h3><div id="openings"></div>
  <button type="button" onclick="addOpening()">+ Add another role</button>
@@ -165,20 +108,22 @@ function pitchProject(id){
      return
    }
    const openings=Array.from(dialog.querySelectorAll('#openings fieldset'),group=>({
-     ...group.original,
+     original:existing?.openings.includes(group.original)?existing.openings.indexOf(group.original):null,
      title:group.querySelector('[name=title]').value.trim(),
      experience:group.querySelector('[name=experience]').value.trim(),
      capacity:Number(group.querySelector('[name=capacity]').value)
    }))
-   const key=id??nextProjectId()
-   const tags=new FormData(dialog.querySelector('form')).getAll('tags')
-   state.projects[key]={id:key,owner:viewer,title:data.projectTitle.trim(),description,tags,openings}
-   if(!people[viewer].roles.includes('Collaborate'))people[viewer].roles.push('Collaborate')
-   if(viewer!==8)profiles[viewer]=people[viewer]
-   persist()
-   go('Projects')
-   viewProject(key)
+   const tags=projectCategories(new FormData(dialog.querySelector('form')).getAll('tags'))
+   persist('pitch',{id,version:existing?.version,title:data.projectTitle.trim(),description,tags,openings},key=>{
+     go('Projects')
+     viewProject(key)
+   })
  })
+ const form=dialog.querySelector('form')
+ const research=form.querySelector('[value="Research"]')
+ const types=researchTypes.map(type=>form.querySelector('[value="'+type+'"]'))
+ for(const type of types)type.onchange=()=>{if(type.checked)research.checked=true}
+ research.onchange=()=>{if(!research.checked)for(const type of types)type.checked=false}
  pitch.openings.forEach(addOpening)
 }
 
@@ -198,10 +143,10 @@ function applyFor(id,index){
      input.reportValidity()
      return
    }
-   role.applications.push({member:viewer,status:'Pending',message:data.message.trim()})
-   persist()
-   render()
-   applications()
+   persist('apply',{id,index,version:pitch.version,message:data.message.trim()},()=>{
+     render()
+     applications()
+   })
  })
 }
 function applications(projectId){
@@ -223,7 +168,7 @@ function applications(projectId){
      }
    })
  }
- show(`<h2>Applications</h2>${memberPicker()}
+ show(`<h2>Applications</h2>
  <h3>Received</h3>${incoming.join('')||'<p>No applications received yet.</p>'}
  ${projectId===undefined?'<h3>Submitted</h3>'+ (outgoing.join('')||'<p>No applications submitted yet.</p>'):'<button onclick="viewProject('+projectId+')">Back to project</button>'}`)
 }
@@ -244,8 +189,8 @@ function decide(id,index,member,status){
  const app=role.applications.find(a=>a.member===member)
  if(pitch.owner!==viewer||app?.status!=='Pending')return
  if(status==='Accepted'&&filledCount(role)>=role.capacity)return
- app.status=status
- persist()
- render()
- applications(id)
+ persist('decide',{id,index,member,status,version:pitch.version},()=>{
+   render()
+   applications(id)
+ })
 }

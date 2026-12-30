@@ -1,6 +1,6 @@
-﻿<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BigLittle · Mechanical Engineering</title>
+<!doctype html>
+<html lang="en"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BigLittle · Campus community</title>
 <style>
 @font-face{font-family:DM;src:url(dm.woff2)}
 *{box-sizing:border-box}
@@ -31,6 +31,18 @@ h1{font-size:clamp(38px,4vw,56px);letter-spacing:-.055em;margin:12px 0 8px;line-
 h1 span{color:#ff6726}
 .hero p{font-size:17px;color:#5e564e;margin:0}
 .tools{gap:12px;flex-wrap:wrap;margin-bottom:26px}
+.tools .search{min-width:min(100%,280px)}
+.picker{position:relative}
+.picker summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.picker summary::-webkit-details-marker{display:none}
+.picker summary:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 1px 4px}
+.picker[open] summary,.picker.active summary{border-color:#e57b43;background:#fff3e9;color:#a63d10}
+.picker fieldset{position:absolute;right:0;top:calc(100% + 6px);margin:0;width:max-content;min-width:100%;max-width:min(340px,90vw);max-height:45vh;overflow:auto;background:white;z-index:4;box-shadow:0 8px 28px #22231f1a;padding:8px 14px}
+.picker label{margin:0;padding:8px 0;overflow-wrap:anywhere}
+.picker input{flex:none}
+.picker button{color:#a63d10;font-size:13px;padding:8px 0}
+@media(max-width:710px){.picker{flex:1 1 auto}.picker summary{padding:10px;font-size:13px}.picker:first-of-type fieldset{left:0;right:auto}}
+@media(max-width:600px){.picker{flex:1 1 100%}.picker fieldset{width:100%}}
 .search,select,input,textarea,.outline{background:white;border:1px solid #deded9;border-radius:11px;padding:12px 15px;min-width:0}
 .search{display:flex;align-items:center;gap:10px;flex:1;color:#797b76}
 .search input{padding:0;border:none;width:100%;outline:none;color:#222}
@@ -43,6 +55,13 @@ h2{margin:0;font-size:25px;letter-spacing:-.85px}
 article{background:white;border:1px solid #e4e3df;border-radius:17px;padding:21px;display:flex;flex-direction:column;box-shadow:0 2px 4px #24201905;cursor:pointer;transition:.18s}
 article:hover{border-color:#d3c2af;box-shadow:0 5px 18px #3325150a;transform:translateY(-2px)}
 .identity{gap:12px}
+.identity>div{min-width:0}
+.identity h3{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px}
+.compatibility{display:inline-block;white-space:nowrap;font-size:12px;letter-spacing:0;font-weight:700;color:#185f53;background:#e4f4ef;padding:4px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
+.match-info{border-left:3px solid #67a996;padding:3px 12px;margin:16px 0;font-size:14px;line-height:1.55;color:#34554e}
+.match-info strong{display:block}
+.match-prompt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.match-prompt button{color:#a63d10;text-decoration:underline}
 h3{font-size:18px;margin:0 0 3px;letter-spacing:-.55px}
 small{font-size:13px;color:#72746f}
 .mark{margin-left:auto;align-self:flex-start;color:#81827d;padding:3px}
@@ -108,9 +127,9 @@ fieldset input{width:17px;height:17px;accent-color:#df5316;margin:0}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.hero h1{font-size:34px}.tools .outline{width:100%}article{padding:20px}img{width:53px;height:53px}dialog{padding:20px}}
 </style><link rel="stylesheet" href="welcome.css"></head>
 <body class="welcome">
-<header><div class="wrap"><button class="logo" onclick="go('People')"><svg viewBox="0 0 36 36" fill="#ff6726"><circle cx="12" cy="9" r="6"/><circle cx="27" cy="15" r="4.5"/><path d="M1 30v-4a11 11 0 0122 0v4zM25 30v-5l-1-3q11-3 11 8z"/></svg>BigLittle</button><nav></nav><div class="row"><button id="inbox" aria-label="Connection requests" onclick="requests()"></button><button id="me" aria-label="My profile" onclick="openItem(viewer)"></button></div></div></header>
+<header><div class="wrap"><button class="logo" onclick="go('People')"><svg viewBox="0 0 36 36" fill="#ff6726"><circle cx="12" cy="9" r="6"/><circle cx="27" cy="15" r="4.5"/><path d="M1 30v-4a11 11 0 0122 0v4zM25 30v-5l-1-3q11-3 11 8z"/></svg>BigLittle</button><nav></nav><div class="row"><button id="inbox" aria-label="Connection requests" onclick="syncDirectory()"></button><button id="me" aria-label="My profile" onclick="openItem(viewer)"></button></div></div></header>
 <main class="wrap">
 <section class="hero"><canvas width="1596" height="660" aria-hidden="true"></canvas><div class="eyebrow row" id="department"></div><h1>Find your people<span>.</span></h1><p>Meet mentors, find teammates, and build things together.</p></section>
-<div class="tools"><div class="search"><input id="query" type="search" aria-label="Search"></div><select id="stage" aria-label="Academic stage"></select><select id="role" aria-label="Activity"></select><button class="outline" id="more" onclick="filters()"></button></div>
+<div class="tools"><div class="search"><input id="query" type="search" aria-label="Search"></div><details class="picker" id="major"></details><details class="picker" id="stage"></details><details class="picker" id="role"></details></div>
 <div id="entry"></div><div id="results"></div></main><dialog></dialog>
-<script src="members.js"></script><script src="drawing.js"></script><script src="projects.js"></script><script src="app.js"></script><script src="welcome.js"></script></body></html>
+<script src="members.js"></script><script src="drawing.js"></script><script src="projects.js"></script><script src="matching.js"></script><script src="supabase.js"></script><script src="app.js"></script><script src="welcome.js"></script></body></html>

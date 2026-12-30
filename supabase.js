@@ -1,0 +1,140 @@
+const supabase=(()=>{
+ const url='https://hkulrhdssjagadrvsxxk.supabase.co'
+ const key='sb_publishable_GKVsvHnV6FilQCnCcN7Iyw_3hDvxDjQ'
+ let token,expires
+
+ async function request(path,body,signal){
+   if(token&&Date.now()>=expires){
+     token=null
+     signOut()
+     throw new Error('Session expired. Sign in again.')
+   }
+   const headers={apikey:key,'Content-Type':'application/json'}
+   if(token)headers.Authorization='Bearer '+token
+   const response=await fetch(url+path,{
+     method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal
+   })
+   if(response.status===204)return
+   const result=await response.json()
+   if(!response.ok){
+     if(response.status===401&&token&&headers.Authorization==='Bearer '+token){
+       signOut()
+       throw new Error('Session expired. Sign in again.')
+     }
+     if(result.error_code==='invalid_credentials'||result.code==='invalid_credentials'){
+       throw new Error('Incorrect email or password. Try again.')
+     }
+     throw new Error(result.msg||result.message||'Supabase request failed.')
+   }
+   return result
+ }
+
+ return {
+   async login(register,credentials){
+     const path=register?'signup':'token?grant_type=password'
+     const result=await request('/auth/v1/'+path,credentials)
+     token=result.access_token
+     if(!register&&!token)throw new Error('Sign-in failed. Try again.')
+     expires=Date.now()+result.expires_in*1000
+     return Boolean(token)
+   },
+   async logout(){
+     const pending=token&&Date.now()<expires&&request('/auth/v1/logout?scope=local',{})
+     token=null
+     await pending
+   },
+   load:()=>request('/rest/v1/rpc/biglittle_load',{}),
+   signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
+   write:(action,data)=>request('/rest/v1/rpc/biglittle_write',{action,data})
+ }
+})()
+
+let state,viewer
+const people=[]
+let busy=false
+let matchTimer
+
+async function updateMatches(snapshot,attempt=0){
+ let signals
+ try{
+   signals=await supabase.signals()
+ }catch{
+   // Keep keyword ranking usable while the semantic service is unavailable.
+ }
+ if(state!==snapshot||snapshot.viewer==null)return
+ if(signals?.viewer===viewer&&signals.scores){
+   snapshot.signals=signals
+   snapshot.matches=matchmaking.rank(people[viewer],snapshot.people,signals.scores)
+   if(page&&page!=='Projects')render()
+   const detail=dialog.querySelector('[data-match-profile]')
+   if(dialog.open&&detail)detail.innerHTML=profileHeader(Number(detail.dataset.matchProfile))
+ }
+ const delays=[1500,3500,8000,15000]
+ if((!signals||signals.pending)&&attempt<delays.length){
+   matchTimer=setTimeout(()=>updateMatches(snapshot,attempt+1),delays[attempt])
+ }
+}
+
+async function refresh(){
+ const snapshot=await supabase.load()
+ clearTimeout(matchTimer)
+ // Bookmarks and messages refresh the directory too. Keep its existing order
+ // when the profile data and completed embeddings are still current.
+ const previous=state?.signals
+ if(previous&&!previous.pending&&previous.viewer===snapshot.viewer&&
+    JSON.stringify(state.people)===JSON.stringify(snapshot.people)){
+   snapshot.signals=previous
+ }
+ state=snapshot
+ viewer=state.viewer
+ for(const pitch of Object.values(state.projects||{}))pitch.tags=projectCategories(pitch.tags)
+ people.length=0
+ for(const profile of state.people)people[profile.id]=profile
+ state.matches=viewer==null?new Map():matchmaking.rank(people[viewer],state.people,snapshot.signals?.scores)
+ if(viewer!=null&&!snapshot.signals)updateMatches(snapshot)
+ $('#inbox').setAttribute('aria-label','Connection requests, '+Object.keys(state.incoming).length+' received')
+}
+
+async function syncDirectory(){
+ if(busy)return
+ busy=true
+ document.body.inert=true
+ try{
+   await refresh()
+   render()
+   requests()
+ }catch(error){
+   alert(error.message)
+ }finally{
+   document.body.inert=false
+   busy=false
+ }
+}
+
+async function persist(action,data,done){
+ if(busy)return
+ busy=true
+ document.body.inert=true
+ let saved=false
+ try{
+   const result=await supabase.write(action,data)
+   saved=true
+   await refresh()
+   done(result)
+ }catch(error){
+   alert(saved?'Saved in Supabase. Sign in again to load the latest data.':error.message)
+   if(saved)signOut()
+   else if(viewer!=null){
+     try{
+       await refresh()
+       dialog.close()
+       render()
+     }catch{
+       signOut()
+     }
+   }
+ }finally{
+   busy=false
+   document.body.inert=false
+ }
+}
