@@ -120,7 +120,7 @@ function searchScore(words,person,pitches,project){
  const fields=[
    [5,person.name],
    [4,person.skills,person.interests,person.major,matchmaking.major(person.major)],
-   [3,person.bio,person.offer,person.need,person.team,person.completed,person.current],
+   [3,person.bio,person.need,person.team,person.completed,person.current],
    [2,person.stage,person.roles,person.goal,person.hobbies,person.goals]
  ]
  for(const pitch of pitches){
@@ -202,7 +202,7 @@ function openItem(i,review=null){
    const url=profileUrl(p[key]||'')
    return url?`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''
  }).join('')
- const keys=['offer','need','interests','skills','completed','current','team','hobbies','goals']
+ const keys=['need','interests','skills','completed','current','team','hobbies','goals']
  const details=keys.filter(k=>p[k]).map(k=>{
    const value=['skills','interests'].includes(k)?'<div class="tags">'+profileTags(p[k]).map(tag=>'<span>'+escape(tag)+'</span>').join('')+'</div>':escape(p[k])
    return '<div class="detail"><b>'+fields[k]+'</b>'+value+'</div>'
@@ -385,7 +385,7 @@ function profileControl(key,profile){
      <div class="suggestions"></div></div>`
    if(key in profileLinks)control=`<input name="${key}" inputmode="url" placeholder="https://" value="${escape(value)}">`
    if(key==='stage')control='<select name="stage">'+options(stages,'Unspecified',value)+'</select>'
-   else if(['bio','goals','offer','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
+   else if(['bio','goals','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
    return '<label>'+label+control+'</label>'
 }
 function readProfile(form,keys){
@@ -418,6 +418,7 @@ function edit(){
  show('<h2>Edit profile</h2><p>All fields are optional.</p><form>'+controls.join('')+'<div class="actions"><button class="primary">Save changes</button><button type="button" onclick="openItem(viewer)">Cancel</button></div></form>',()=>{
    const data=readProfile(dialog.querySelector('form'),keys)
    if(!data)return
+   if(people[viewer].offer)data.offer=people[viewer].offer
    persist('profile',data,()=>{
      $('#me').innerHTML=avatar(viewer)+icon('down')
      render()

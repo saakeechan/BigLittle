@@ -32,7 +32,7 @@ const matchmaking=(()=>{
    const focus=new Set([...fields,...description])
    return {
      major:major(p.major),fields,description,focus,roles:p.roles||[],
-     need:terms(p.need),offer:terms(p.offer,p.skills),
+     need:terms(p.need),offer:terms(p.skills),
      goals:terms(p.goals),hobbies:terms(p.hobbies)
    }
  }
@@ -141,7 +141,7 @@ const matchmaking=(()=>{
  }
  function rankProjects(viewer,projects,scores={}){
    const matches=new Map()
-   const topics=terms(viewer.interests,viewer.skills,viewer.offer,viewer.current,viewer.bio)
+   const topics=terms(viewer.interests,viewer.skills,viewer.current,viewer.bio)
    const evidence={}
    for(const field of ['description','title','duties'])evidence[field]=calibrate(scores,field)
    function similarity(text,semantic){

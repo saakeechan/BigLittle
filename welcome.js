@@ -9,7 +9,7 @@ const steps=[
  ['What brings you here?',['goal']],
  ['Introduce yourself',['name','major','stage','bio']],
  ['Your fields and skills',['interests','skills','completed','current','team']],
- ['How would you like to connect?',['offer','need']],
+ ['How would you like to connect?',['need']],
  ['Beyond the classroom',['hobbies','goals']],
  ['Share your links',Object.keys(profileLinks)]
 ]
