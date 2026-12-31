@@ -113,10 +113,12 @@ function pitchProject(id){
      <small>Applications close at the end of this day (UTC), up to 90 days after posting.</small>`
  show(`<h2>${existing?'Edit pitch':'Pitch a project'}</h2>
  <form><label>Project title<input name="projectTitle" required pattern=".*\\S.*" value="${escape(pitch.title)}"></label>
+ <fieldset><legend>Applications</legend>
+ <label><input type="checkbox" name="allowResume" ${pitch.allowResume?'checked':''}> Let applicants attach a résumé or CV (PDF)</label>
+ </fieldset>
  <fieldset><legend>Project categories</legend>${tagChoices(pitch.tags)}</fieldset>
  <label>Brief description<textarea name="description" required maxlength="600" placeholder="What are you building and why?">${escape(pitch.description)}</textarea></label>
  ${expiry}
- <label><input type="checkbox" name="allowResume" ${pitch.allowResume?'checked':''}> Let applicants attach a résumé or CV</label>
  <h3>Roles you need</h3><div id="openings"></div>
  <button type="button" onclick="addOpening()">+ Add another role</button>
  <div class="actions"><button class="primary">${existing?'Save pitch':'Post project'}</button></div></form>`,data=>{
