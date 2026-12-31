@@ -63,6 +63,7 @@ const supabase=(()=>{
    resume:file_id=>request('/rest/v1/rpc/biglittle_resume',{file_id}),
    inboxCount:()=>request('/rest/v1/rpc/biglittle_inbox_count',{}),
    signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
+   projectSignals:()=>request('/rest/v1/rpc/biglittle_project_signals',{},AbortSignal.timeout(5000)),
    write:(action,data)=>request('/rest/v1/rpc/biglittle_write',{action,data})
  }
 })()
@@ -71,6 +72,19 @@ let state,viewer
 const people=[]
 let busy=false
 let matchTimer
+let projectTimer
+
+async function updateProjectMatches(snapshot){
+ if(state!==snapshot||viewer==null)return
+ const signals=await supabase.projectSignals().catch(()=>null)
+ if(state!==snapshot||viewer==null)return
+ if(signals?.viewer===viewer&&signals.roles){
+   snapshot.projectScores=signals.roles
+   snapshot.projectMatches=matchmaking.rankProjects(people[viewer],Object.values(snapshot.projects),signals.roles)
+   if(['Projects','Home','Saved'].includes(page))render()
+ }
+ if(!signals||signals.pending)projectTimer=setTimeout(()=>updateProjectMatches(snapshot),60000)
+}
 
 async function updateMatches(snapshot,attempt=0){
  let signals
@@ -96,6 +110,8 @@ async function updateMatches(snapshot,attempt=0){
 async function refresh(){
  const snapshot=await supabase.load()
  clearTimeout(matchTimer)
+ clearTimeout(projectTimer)
+ snapshot.projects??={}
  // Bookmarks and messages refresh the directory too. Keep its existing order
  // when the profile data and completed embeddings are still current.
  const previous=state?.signals
@@ -103,12 +119,15 @@ async function refresh(){
     JSON.stringify(state.people)===JSON.stringify(snapshot.people)){
    snapshot.signals=previous
  }
+ if(previous?.viewer===snapshot.viewer&&snapshot.signals)snapshot.projectScores=state.projectScores
  state=snapshot
  viewer=state.viewer
  for(const pitch of Object.values(state.projects||{}))pitch.tags=projectCategories(pitch.tags)
  people.length=0
  for(const profile of state.people)people[profile.id]=profile
  state.matches=viewer==null?new Map():matchmaking.rank(people[viewer],state.people,snapshot.signals?.scores)
+ state.projectMatches=viewer==null?new Map():matchmaking.rankProjects(people[viewer],Object.values(state.projects),snapshot.projectScores)
+ if(viewer!=null)updateProjectMatches(snapshot)
  if(viewer!=null&&!snapshot.signals)updateMatches(snapshot)
  const count=Object.values(state.incoming).filter(request=>!request.status).length+applicationAlerts()
  updateInboxCount(count)

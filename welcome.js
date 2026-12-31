@@ -139,11 +139,8 @@ function finishSignup(){
 }
 
 function feed(){
- const research=selectedGoals(people[viewer]).includes('Collaborate on research')
  const members=rankedPeople()
- const pitches=Object.values(state.projects).reverse().filter(p=>p.owner!==viewer&&
-   p.openings.some(o=>filledCount(o)<o.capacity))
- if(research)pitches.sort((a,b)=>Number(b.tags.includes('Research'))-Number(a.tags.includes('Research')))
+ const pitches=rankedProjects().filter(p=>state.projectMatches.has(p.id))
  function section(title,target,cards){
    if(!cards.length)return ''
    return `<div class="feed-heading"><h2>${title}</h2><button onclick="go('${target}')">All ${target.toLowerCase()} ${icon('arrow')}</button></div>

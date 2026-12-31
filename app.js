@@ -105,7 +105,7 @@ function card(id,project){
  const skills=(p.skills||'').split(',').filter(Boolean).slice(0,3)
  return `<article onclick="${project?'viewProject':'openItem'}(${id})">
  ${identity(i,button,!project)}${project?projectBadge(pitch):badge(p)}
- ${project?'<h3 class="project">'+escape(pitch.title)+'</h3>':''}
+ ${project?'<h3 class="project">'+escape(pitch.title)+'</h3>'+projectFit(pitch):''}
  <p>${escape(project?pitch.description:p.bio)}</p>
  ${project?pitch.openings.map(openingSummary).join(''):'<div class="tags">'+skills.map(x=>'<span>'+escape(x.trim())+'</span>').join('')+'</div>'}
  <button class="view">View ${project?'project':'profile'} ${icon('arrow')}</button></article>`
@@ -153,7 +153,7 @@ function render(){
  let total=0
  for(const project of groups){
    const results=[]
-   const entries=project?Object.values(state.projects).reverse():rankedPeople()
+   const entries=project?rankedProjects():rankedPeople()
    for(const item of entries){
      const p=project?people[item.owner]:item
      if(page==='Saved'&&!state.saved.includes((project?'p':'m')+item.id))continue

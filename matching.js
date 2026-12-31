@@ -139,5 +139,37 @@ const matchmaking=(()=>{
    }
    return matches
  }
- return {rank,major}
+ function rankProjects(viewer,projects,scores={}){
+   const matches=new Map()
+   const topics=terms(viewer.interests,viewer.skills,viewer.offer,viewer.current,viewer.bio)
+   const evidence={}
+   for(const field of ['description','title','duties'])evidence[field]=calibrate(scores,field)
+   function similarity(text,semantic){
+     const words=terms(text)
+     let common=0
+     for(const word of words)if(topics.has(word))common++
+     // A short role title can be fully covered by just a few specific terms.
+     const lexical=common?Math.sqrt(common/Math.min(words.size,topics.size,6)):0
+     const exact=Math.min(1,lexical)
+     return semantic===null?exact:Math.max(.8*exact,.4*exact+.6*semantic)
+   }
+   for(const pitch of projects){
+     if(projectExpired(pitch)||pitch.owner===viewer.id)continue
+     pitch.openings.forEach((role,index)=>{
+       if(filledCount(role)>=role.capacity)return
+       const signals=scores[[pitch.id,pitch.version,index].join(':')]||{}
+       const description=similarity(pitch.description,evidence.description(signals.description))
+       const title=similarity(role.title,evidence.title(signals.title))
+       const duties=similarity(role.experience,evidence.duties(signals.duties))
+       const score=role.experience?.trim()
+         ? 0.4*description+0.25*title+0.35*duties
+         : 0.4*description+0.6*title
+       if(!matches.has(pitch.id)||score>matches.get(pitch.id).score){
+         matches.set(pitch.id,{score,index})
+       }
+     })
+   }
+   return matches
+ }
+ return {rank,major,rankProjects}
 })()

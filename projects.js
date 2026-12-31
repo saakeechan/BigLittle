@@ -5,6 +5,16 @@ function opening(title,experience,capacity=1,filled=0){
 function projectsBy(owner){
  return Object.values(state.projects).filter(pitch=>pitch.owner===owner)
 }
+function rankedProjects(){
+ const score=pitch=>state.projectMatches.get(pitch.id)?.score??-1
+ return Object.values(state.projects||{}).filter(p=>!projectExpired(p))
+   .sort((a,b)=>score(b)-score(a)||b.id-a.id)
+}
+function projectFit(pitch){
+ const match=state.projectMatches.get(pitch.id)
+ if(!match||match.score<.005)return ''
+ return `<div class="project-fit"><span class="compatibility">${Math.round(match.score*100)}% match</span> ${escape(pitch.openings[match.index].title)}</div>`
+}
 function filledCount(role){
  return role.filled+role.applications.filter(a=>a.status==='Accepted').length
 }
@@ -69,7 +79,7 @@ function viewProject(id){
    return `<section class="opening-detail">${openingSummary(role)}<p>${escape(role.experience)}</p>${team?'<div class="actions"><strong>Team</strong>'+team+'</div>':''}${action}</section>`
  }).join('')
  show(`${identity(pitch.owner)}${projectBadge(pitch)}
- <h2 class="project">${escape(pitch.title)}</h2><p>${escape(pitch.description)}</p>
+ <h2 class="project">${escape(pitch.title)}</h2>${projectFit(pitch)}<p>${escape(pitch.description)}</p>
  ${owner.team?'<small>'+escape(owner.team)+'</small>':''}
  <div class="actions"><button class="outline" onclick="openItem(${pitch.owner})">View proposer</button>
  ${mine?'<button onclick="pitchProject('+id+')">Edit pitch</button>':''}</div>
