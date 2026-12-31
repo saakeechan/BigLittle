@@ -207,7 +207,7 @@ function openItem(i,review=null){
  }).join('')
  const keys=['offer','need','interests','skills','completed','current','team','hobbies','goals']
  const details=keys.filter(k=>p[k]).map(k=>{
-   const value=escape(p[k])
+   const value=['skills','interests'].includes(k)?'<div class="tags">'+profileTags(p[k]).map(tag=>'<span>'+escape(tag)+'</span>').join('')+'</div>':escape(p[k])
    return '<div class="detail"><b>'+fields[k]+'</b>'+value+'</div>'
  }).join('')
  const connection=state.messages[i]||state.incoming[i]
@@ -302,6 +302,74 @@ async function connectLinkedIn(button){
    popup.close()
  }
 }
+function profileTags(value){
+ return (value||'').split(',').map(tag=>tag.trim().replace(/\s+/g,' ')).filter(Boolean)
+}
+function setupProfileTags(root){
+ const catalog=new Map()
+ for(const person of state.people||[]){
+   for(const tag of [...profileTags(person.skills),...profileTags(person.interests)]){
+     const key=tag.toLowerCase()
+     if(!catalog.has(key))catalog.set(key,tag)
+   }
+ }
+ for(const box of root.querySelectorAll('[data-profile-tags]')){
+   const input=box.querySelector('input')
+   const selected=new Map()
+   const list=box.querySelector('.tags')
+   const suggestions=box.querySelector('.suggestions')
+   function draw(){
+     list.replaceChildren()
+     for(const [key,tag] of selected){
+       const remove=document.createElement('button')
+       remove.type='button'
+       remove.textContent=tag+' ×'
+       remove.setAttribute('aria-label','Remove '+tag)
+       remove.onclick=()=>{selected.delete(key);draw();input.focus()}
+       list.append(remove)
+     }
+     suggest()
+   }
+   function add(value){
+     for(const tag of profileTags(value)){
+       const key=tag.toLowerCase()
+       selected.set(key,catalog.get(key)||tag)
+     }
+     input.value=''
+     draw()
+   }
+   function suggest(){
+     suggestions.replaceChildren()
+     input.setCustomValidity('')
+     const term=profileTags(input.value).join(', ')
+     if(!term)return
+     const query=term.toLowerCase()
+     const matches=[...catalog.keys()].filter(k=>!selected.has(k)&&k.includes(query))
+       .sort((a,b)=>a.length-b.length).slice(0,5)
+     function choice(label,value){
+       const button=document.createElement('button')
+       button.type='button'
+       button.textContent=label
+       button.onclick=()=>{add(value);input.focus()}
+       suggestions.append(button)
+     }
+     for(const key of matches)choice(catalog.get(key),catalog.get(key))
+     if(!catalog.has(query)&&!selected.has(query))choice('Create “'+term+'”',term)
+   }
+   input.addEventListener('input',suggest)
+   input.onkeydown=event=>{
+     if(!event.isComposing&&['Enter',','].includes(event.key)){
+       event.preventDefault()
+       add(input.value)
+     }
+   }
+   input.readTags=()=>{
+     add(input.value)
+     return [...selected.values()].join(', ')
+   }
+   add(input.value)
+ }
+}
 function profileControl(key,profile){
    const label=fields[key]
    const value=profile[key]
@@ -314,9 +382,11 @@ function profileControl(key,profile){
    </div>`
    let control='<input name="'+key+'" value="'+escape(value)+'">'
    if(key==='major')control=`<input name="major" list="major-options" placeholder="Select or enter your major" value="${escape(value)}"><datalist id="major-options">${majors.map(name=>'<option value="'+escape(name)+'"></option>').join('')}</datalist>`
-   if(key==='interests')control=`<input name="interests" placeholder="Robotics, film editing, finance…" value="${escape(value)}">`
+   if(key==='interests'||key==='skills')return `<div data-profile-tags>
+     <label for="tags-${key}">${label}${key==='skills'?' (up to five)':''}</label>
+     <div class="tags"></div><input id="tags-${key}" name="${key}" value="${escape(value)}" placeholder="Type a tag and press Enter">
+     <div class="suggestions"></div></div>`
    if(key in profileLinks)control=`<input name="${key}" inputmode="url" placeholder="https://" value="${escape(value)}">`
-   if(key==='skills')control=`<input name="skills" placeholder="CAD, MATLAB, FEA" value="${escape(value)}"><small>Up to five skills, separated by commas</small>`
    if(key==='stage')control='<select name="stage">'+options(stages,'Unspecified',value)+'</select>'
    else if(['bio','goals','offer','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
    return '<label>'+label+control+'</label>'
@@ -331,7 +401,7 @@ function readProfile(form,keys){
      data.roles=[...new Set(goals.filter(g=>selected.includes(g.name)).map(g=>g.role))]
      continue
    }
-   data[key]=values.get(key).trim()
+   data[key]=form.elements[key]?.readTags?.()??values.get(key).trim()
    let error=''
    if(key in profileLinks&&data[key]&&!profileUrl(data[key]))error='Enter a valid website address.'
    if(key==='skills'&&data.skills.split(',').filter(s=>s.trim()).length>5)error='Choose up to five skills.'
@@ -357,6 +427,7 @@ function edit(){
      openItem(viewer)
    })
  })
+ setupProfileTags(dialog)
  checkLinkedIn(dialog)
 }
 function compose(i){

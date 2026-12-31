@@ -113,6 +113,7 @@ function setupStep(index){
    Object.assign(draft,values)
    return true
  }
+ setupProfileTags(form)
  if(keys.includes('linkedin'))checkLinkedIn(form)
  $('#back').onclick=()=>{
    if(index===0)return signOut()

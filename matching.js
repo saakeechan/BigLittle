@@ -87,6 +87,8 @@ const matchmaking=(()=>{
    const focusScore=calibrate(scores,'focus')
    const giveScore=calibrate(scores,'give')
    const receiveScore=calibrate(scores,'receive')
+   const tagGive=calibrate(scores,'tagGive')
+   const tagReceive=calibrate(scores,'tagReceive')
    for(const peer of candidates){
      if(!peer.major&&!peer.focus.size&&!peer.need.size&&!peer.offer.size)continue
      const semantic=scores[peer.id]||{}
@@ -102,6 +104,11 @@ const matchmaking=(()=>{
      else if(intent.length===1&&intent[0]==='Offering mentorship')help=receive
      else help=give===null||receive===null?give??receive:(give+receive)/2
 
+     const tagScores=[]
+     if(compatible.includes('Seeking mentorship'))tagScores.push(tagGive(semantic.tagGive))
+     if(compatible.includes('Offering mentorship'))tagScores.push(tagReceive(semantic.tagReceive))
+     const tagFit=tagScores.some(Number.isFinite)?Math.max(...tagScores):null
+     if(tagFit!==null)help=help===null?tagFit:.6*help+.4*tagFit
      const signals={
        major:target.major?Number(sameMajor):null,
        fields:blend(overlap(target.fields,peer.focus),focus),
@@ -125,7 +132,8 @@ const matchmaking=(()=>{
      const common=[...target.focus].filter(t=>peer.focus.has(t)).sort((a,b)=>frequency.get(a)-frequency.get(b))
      if(common.length)reasons.push('Shared topics include '+common.slice(0,3).map(word=>labels.get(word)).join(', '))
      else if(focus>=.55)reasons.push('Related fields and introductions')
-     if(help>=.45)reasons.push('Relevant skills for the help requested')
+     if(tagFit>=.55)reasons.push('Mentor skills align with mentee interests')
+     else if(help>=.45)reasons.push('Relevant skills for the help requested')
      if(relevant)reasons.push(peer.roles.find(role=>desired.includes(role)))
      matches.set(peer.id,{score,reasons})
    }
