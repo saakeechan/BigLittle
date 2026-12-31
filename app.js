@@ -210,8 +210,9 @@ function openItem(i,review=null){
    const value=escape(p[k])
    return '<div class="detail"><b>'+fields[k]+'</b>'+value+'</div>'
  }).join('')
- const action=i===viewer?'edit()':state.messages[i]?'requests()':'compose('+i+')'
- const text=i===viewer?'Edit profile':state.messages[i]?'View request':'Connect'
+ const connection=state.messages[i]||state.incoming[i]
+ const action=i===viewer?'edit()':connection?'syncDirectory()':'compose('+i+')'
+ const text=i===viewer?'Edit profile':connection?.status==='Accepted'?'Connected':connection?'View request':'Connect'
  const projects=projectsBy(i).map(pitch=>`<div class="detail"><b>${escape(pitch.tags.join(' · '))}</b><button onclick="viewProject(${pitch.id})">${escape(pitch.title)} ${icon('arrow')}</button></div>`).join('')
  const controls=review?reviewControls(...review):`<div class="actions"><button class="primary" onclick="${action}">${text}</button>
  ${i===viewer?'<button class="outline" onclick="applications()">Applications</button><button onclick="signOut()">Log out</button>':''}</div>`
@@ -372,8 +373,11 @@ function requests(){
  function list(messages,outgoing){
    return Object.entries(messages).map(([i,m])=>`<div class="detail">${identity(i)}
    <p><b>${escape(m.topic)}</b>${escape(m.message)}</p>
-   ${outgoing?'<button onclick="withdraw('+i+')">Withdraw request</button>':''}</div>`).join('')||'<p>No requests</p>'
+   ${m.status?'<strong>'+escape(m.status)+'</strong>':outgoing?'<button onclick="withdraw('+i+')">Withdraw request</button>':`<button class="primary" onclick="respondConnection(${i},'Accepted')">Accept</button> <button onclick="respondConnection(${i},'Declined')">Decline</button>`}</div>`).join('')||'<p>No requests</p>'
  }
- show(`<h2>Connection requests</h2><h3>Received</h3>${list(state.incoming,false)}
+ show(`<h2>Inbox</h2><button onclick="applications()">Project applications and interviews (${applicationAlerts()})</button><h3>Received connections</h3>${list(state.incoming,false)}
  <h3>Sent</h3>${list(state.messages,true)}`)
+}
+function respondConnection(member,status){
+ persist('connection',{member,status},requests)
 }

@@ -60,6 +60,8 @@ const supabase=(()=>{
      await pending
    },
    load:()=>request('/rest/v1/rpc/biglittle_load',{}),
+   resume:file_id=>request('/rest/v1/rpc/biglittle_resume',{file_id}),
+   inboxCount:()=>request('/rest/v1/rpc/biglittle_inbox_count',{}),
    signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
    write:(action,data)=>request('/rest/v1/rpc/biglittle_write',{action,data})
  }
@@ -108,8 +110,29 @@ async function refresh(){
  for(const profile of state.people)people[profile.id]=profile
  state.matches=viewer==null?new Map():matchmaking.rank(people[viewer],state.people,snapshot.signals?.scores)
  if(viewer!=null&&!snapshot.signals)updateMatches(snapshot)
- $('#inbox').setAttribute('aria-label','Connection requests, '+Object.keys(state.incoming).length+' received')
+ const count=Object.values(state.incoming).filter(request=>!request.status).length+applicationAlerts()
+ updateInboxCount(count)
 }
+
+function updateInboxCount(count){
+ $('#inbox').innerHTML=icon('mail')+(count?'<strong>'+count+'</strong>':'')
+ $('#inbox').setAttribute('aria-label','Inbox, '+count+' pending')
+}
+
+let checkingInbox=false
+async function checkInbox(){
+ if(document.hidden||viewer==null||checkingInbox||busy)return
+ const snapshot=state
+ checkingInbox=true
+ try{
+   const count=await supabase.inboxCount()
+   if(state===snapshot&&viewer!=null)updateInboxCount(count)
+ }catch{
+   // Opening the inbox retries the full refresh and reports connection errors.
+ }finally{checkingInbox=false}
+}
+setInterval(checkInbox,30000)
+document.addEventListener('visibilitychange',checkInbox)
 
 async function syncDirectory(){
  if(busy)return

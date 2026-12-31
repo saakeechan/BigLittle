@@ -12,8 +12,18 @@ function openingSummary(role){
  return `<div class="opening"><strong>${escape(role.title)}</strong>
  <span>${filledCount(role)}/${role.capacity} filled</span></div>`
 }
+function projectDay(days=0,from=new Date()){
+ const date=new Date(from)
+ date.setUTCDate(date.getUTCDate()+days)
+ return date.toISOString().slice(0,10)
+}
+function projectExpired(pitch){
+ return Boolean(pitch.expiresOn&&pitch.expiresOn<projectDay())
+}
 function projectBadge(pitch){
- return '<div class="badges">'+pitch.tags.map(tag=>'<span class="badge b2">'+escape(tag)+'</span>').join('')+'</div>'
+ const expiry=pitch.expiresOn?'<small>'+(projectExpired(pitch)?'Expired on ':'Expires on ')+
+   escape(new Date(pitch.expiresOn).toLocaleDateString(undefined,{dateStyle:'medium',timeZone:'UTC'}))+' (UTC)</small>':''
+ return '<div class="badges">'+pitch.tags.map(tag=>'<span class="badge b2">'+escape(tag)+'</span>').join('')+'</div>'+expiry
 }
 function tagChoices(selected){
  const choice=tag=>`<label><input type="checkbox" name="tags" value="${tag}" ${selected.includes(tag)?'checked':''}>${tag}</label>`
@@ -52,8 +62,11 @@ function viewProject(id){
    let action='<strong>Full</strong>'
    if(mine)action=`<button class="outline" onclick="applications(${id})">Review applications (${pending} pending)</button>`
    else if(application)action=`<button class="outline" onclick="applications()">Application · ${application.status}</button>`
+   else if(projectExpired(pitch))action='<strong>Applications closed</strong>'
    else if(!full)action=`<button class="primary" onclick="applyFor(${id},${index})">Apply for this role</button>`
-   return `<section class="opening-detail">${openingSummary(role)}<p>${escape(role.experience)}</p>${action}</section>`
+   const team=role.applications.filter(app=>app.status==='Accepted').map(app=>
+     `<button onclick="openItem(${app.member})">${escape(people[app.member].name)}</button>`).join('')
+   return `<section class="opening-detail">${openingSummary(role)}<p>${escape(role.experience)}</p>${team?'<div class="actions"><strong>Team</strong>'+team+'</div>':''}${action}</section>`
  }).join('')
  show(`${identity(pitch.owner)}${projectBadge(pitch)}
  <h2 class="project">${escape(pitch.title)}</h2><p>${escape(pitch.description)}</p>
@@ -92,10 +105,18 @@ function pitchProject(id){
  const existing=state.projects[id]
  if(existing&&existing.owner!==viewer)return
  const pitch=existing||{tags:[],openings:[opening('','')]}
+ const today=projectDay()
+ const latest=projectDay(90,pitch.postedOn||today)
+ const expiry=projectExpired(pitch)||latest<today
+   ?'<small>Expiry date can no longer be changed.</small>'
+   :`<label>Expiry date (optional)<input type="date" name="expiresOn" min="${today}" max="${latest}" value="${escape(pitch.expiresOn)}"></label>
+     <small>Applications close at the end of this day (UTC), up to 90 days after posting.</small>`
  show(`<h2>${existing?'Edit pitch':'Pitch a project'}</h2>
  <form><label>Project title<input name="projectTitle" required pattern=".*\\S.*" value="${escape(pitch.title)}"></label>
  <fieldset><legend>Project categories</legend>${tagChoices(pitch.tags)}</fieldset>
  <label>Brief description<textarea name="description" required maxlength="600" placeholder="What are you building and why?">${escape(pitch.description)}</textarea></label>
+ ${expiry}
+ <label><input type="checkbox" name="allowResume" ${pitch.allowResume?'checked':''}> Let applicants attach a résumé or CV</label>
  <h3>Roles you need</h3><div id="openings"></div>
  <button type="button" onclick="addOpening()">+ Add another role</button>
  <div class="actions"><button class="primary">${existing?'Save pitch':'Post project'}</button></div></form>`,data=>{
@@ -114,7 +135,7 @@ function pitchProject(id){
      capacity:Number(group.querySelector('[name=capacity]').value)
    }))
    const tags=projectCategories(new FormData(dialog.querySelector('form')).getAll('tags'))
-   persist('pitch',{id,version:existing?.version,title:data.projectTitle.trim(),description,tags,openings},key=>{
+   persist('pitch',{id,version:existing?.version,title:data.projectTitle.trim(),description,tags,openings,allowResume:!!data.allowResume,expiresOn:data.expiresOn??pitch.expiresOn},key=>{
      go('Projects')
      viewProject(key)
    })
@@ -130,24 +151,42 @@ function pitchProject(id){
 function applyFor(id,index){
  const pitch=state.projects[id]
  const role=pitch.openings[index]
+ if(projectExpired(pitch))return viewProject(id)
  if(viewer===pitch.owner||filledCount(role)>=role.capacity||role.applications.some(a=>a.member===viewer))return
  show(`<h2>Apply for ${escape(role.title)}</h2><p>${escape(pitch.title)} · ${escape(role.experience)}</p>
  ${identity(viewer)}<p>The proposer can review your profile and your message.</p>
- <form><label>What would you contribute?<textarea name="message" required></textarea></label>
+ <form><label>Why do you want to work on this project?<textarea name="message" required aria-describedby="wordCount"></textarea></label>
+ <small id="wordCount">0 / 200 words</small>
+ ${pitch.allowResume?'<label>Résumé or CV (optional PDF, up to 5 MB)<input type="file" name="resume" accept="application/pdf,.pdf"></label>':''}
  <div class="actions"><button class="primary">Submit application</button>
- <button type="button" onclick="viewProject(${id})">Back</button></div></form>`,data=>{
-   if(!data.message.trim()){
-     const input=dialog.querySelector('[name=message]')
-     input.setCustomValidity('Tell the proposer what you can contribute.')
-     input.oninput=()=>input.setCustomValidity('')
-     input.reportValidity()
-     return
+ <button type="button" onclick="viewProject(${id})">Back</button></div></form>`,async data=>{
+   if(!countWords())return input.reportValidity()
+   let resume
+   const file=dialog.querySelector('[name=resume]')?.files[0]
+   if(file){
+     try{
+       if(file.size>5242880||await file.slice(0,5).text()!=='%PDF-')throw Error('Choose a PDF up to 5 MB.')
+       resume=await new Promise((resolve,reject)=>{
+         const reader=new FileReader()
+         reader.onload=()=>resolve(reader.result.split(',')[1])
+         reader.onerror=()=>reject(Error('Could not read the PDF.'))
+         reader.readAsDataURL(file)
+       })
+     }catch(error){alert(error.message);return}
    }
-   persist('apply',{id,index,version:pitch.version,message:data.message.trim()},()=>{
+   persist('apply',{id,index,version:pitch.version,message:data.message.trim(),resume},()=>{
      render()
      applications()
    })
  })
+ const input=dialog.querySelector('[name=message]')
+ function countWords(){
+   const count=input.value.trim().split(/\s+/).filter(Boolean).length
+   dialog.querySelector('#wordCount').textContent=count+' / 200 words'
+   input.setCustomValidity(count>0&&count<=200?'':'Write between 1 and 200 words.')
+   return input.validity.valid
+ }
+ input.oninput=countWords
 }
 function applications(projectId){
  const incoming=[],outgoing=[]
@@ -162,7 +201,8 @@ function applications(projectId){
          `<button onclick="viewProject(${pitch.id})">View project</button>`
        const item=`<div class="detail">${identity(person)}
        <p><b>${escape(pitch.title)} · ${escape(role.title)}</b>${escape(app.message)}</p>
-       <div class="actions">${action}<strong>${app.status}</strong></div></div>`
+       ${interviewSummary(app)}
+       <div class="actions">${action}${!mine&&app.interview&&!app.interview.chosen&&app.status==='Pending'?`<button class="primary" onclick="chooseInterview(${pitch.id},${index})">Choose interview time</button>`:''}<strong>${app.status}</strong></div></div>`
        if(mine)incoming.push(item)
        else outgoing.push(item)
      }
@@ -177,10 +217,12 @@ function reviewControls(id,index,member){
  const role=pitch.openings[index]
  const app=role.applications.find(a=>a.member===member)
  const action=`decide(${id},${index},${member},`
- const accept=filledCount(role)<role.capacity?`<button class="primary" onclick="${action}'Accepted')">Accept</button>`:'<strong>Role full</strong>'
+ const accept=filledCount(role)<role.capacity?`<button class="primary" onclick="${action}'Accepted')">Admit to team</button>`:'<strong>Role full</strong>'
  const controls=app.status==='Pending'?accept+`<button class="outline" onclick="${action}'Declined')">Decline</button>`:'<strong>'+app.status+'</strong>'
  return `<section class="opening-detail"><h3>${escape(pitch.title)}</h3>${openingSummary(role)}
- <p>${escape(app.message)}</p><div class="actions">${controls}
+ <p>${escape(app.message)}</p>${interviewSummary(app)}<div class="actions">${controls}
+ ${app.resume?`<button onclick="viewResume('${app.resume}',${id},${index},${member})">View résumé</button>`:''}
+ ${app.status==='Pending'&&!app.interview?.chosen?`<button onclick="scheduleInterview(${id},${index},${member})">${app.interview?'Update availability':'Invite to interview'}</button>`:''}
  <button onclick="applications(${id})">Back to applications</button></div></section>`
 }
 function decide(id,index,member,status){
