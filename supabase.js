@@ -1,4 +1,4 @@
-const supabase=(()=>{
+const {supabase,viewResume}=(()=>{
  const url='https://hkulrhdssjagadrvsxxk.supabase.co'
  const key='sb_publishable_GKVsvHnV6FilQCnCcN7Iyw_3hDvxDjQ'
  let token,expires
@@ -29,8 +29,42 @@ const supabase=(()=>{
    return result
  }
 
+ async function viewResume(file,id,index,member){
+   show(`<h2>Résumé</h2><p role="status">Loading PDF…</p>
+     <div class="actions"><button id="returnProfile">Back to applicant</button></div>`)
+   const status=dialog.querySelector('[role=status]')
+   const back=dialog.querySelector('#returnProfile')
+   back.onclick=()=>openItem(member,[id,index,member])
+   try{
+     const encoded=await request('/rest/v1/rpc/biglittle_resume',{file_id:file})
+     if(!dialog.open||!back.isConnected)return
+     if(!encoded)throw Error('The résumé is unavailable.')
+     const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0))
+     const pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+     const frame=document.createElement('iframe')
+     frame.title='Applicant résumé'
+     frame.style.cssText='width:100%;height:62vh;border:0'
+     frame.src=pdfUrl
+     status.replaceWith(frame)
+     const link=document.createElement('a')
+     link.href=pdfUrl
+     link.target='_blank'
+     link.rel='noopener'
+     link.textContent='Open PDF in new tab'
+     back.after(link)
+     function cleanup(){
+       dialog.removeEventListener('close',cleanup)
+       URL.revokeObjectURL(pdfUrl)
+     }
+     dialog.addEventListener('close',cleanup)
+     back.onclick=()=>{cleanup();openItem(member,[id,index,member])}
+   }catch(error){
+     if(status.isConnected)status.textContent=error.message
+   }
+ }
+
  const provider='linkedin_oidc'
- return {
+ const supabase={
    async linkedInIdentity(){
      const user=await request('/auth/v1/user')
      return user.identities?.find(identity=>identity.provider===provider)
@@ -60,12 +94,12 @@ const supabase=(()=>{
      await pending
    },
    load:()=>request('/rest/v1/rpc/biglittle_load',{}),
-   resume:file_id=>request('/rest/v1/rpc/biglittle_resume',{file_id}),
    inboxCount:()=>request('/rest/v1/rpc/biglittle_inbox_count',{}),
    signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
    projectSignals:()=>request('/rest/v1/rpc/biglittle_project_signals',{},AbortSignal.timeout(5000)),
    write:(action,data)=>request('/rest/v1/rpc/biglittle_write',{action,data})
  }
+ return {supabase,viewResume}
 })()
 
 let state,viewer

@@ -9,23 +9,6 @@ function applicationAlerts(){
  return count
 }
 
-async function viewResume(file,id,index,member){
- show('<h2>Résumé</h2><p role="status">Loading PDF…</p><button id="returnProfile">Back to applicant</button>')
- const back=dialog.querySelector('#returnProfile')
- back.onclick=()=>openItem(member,[id,index,member])
- try{
-   const encoded=await supabase.resume(file)
-   if(!encoded)throw Error('The résumé is unavailable.')
-   if(!dialog.open||!back.isConnected)return
-   const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0))
-   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
-   dialog.querySelector('[role=status]').outerHTML='<object title="Applicant résumé" type="application/pdf" data="'+url+'" style="width:100%;height:60vh"><a href="'+url+'" target="_blank" rel="noopener">Open PDF</a></object>'
-   const cleanup=()=>URL.revokeObjectURL(url)
-   dialog.addEventListener('close',cleanup,{once:true})
-   back.onclick=()=>{cleanup();openItem(member,[id,index,member])}
- }catch(error){if(back.isConnected)dialog.querySelector('[role=status]').textContent=error.message}
-}
-
 const meetingZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone
 function meetingTime(slot){
  return new Date(slot).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
