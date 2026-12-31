@@ -6,9 +6,13 @@ function projectsBy(owner){
  return Object.values(state.projects).filter(pitch=>pitch.owner===owner)
 }
 function rankedProjects(){
- const score=pitch=>state.projectMatches.get(pitch.id)?.score??-1
  return Object.values(state.projects||{}).filter(p=>!projectExpired(p))
-   .sort((a,b)=>score(b)-score(a)||b.id-a.id)
+   .sort((a,b)=>{
+     const first=state.projectMatches.get(a.id)
+     const second=state.projectMatches.get(b.id)
+     return Number(!!second?.recommended)-Number(!!first?.recommended)
+       ||(second?.score??-1)-(first?.score??-1)||b.id-a.id
+   })
 }
 function projectFit(pitch){
  const match=state.projectMatches.get(pitch.id)

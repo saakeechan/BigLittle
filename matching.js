@@ -170,18 +170,19 @@ const matchmaking=(()=>{
        const description=similarity(pitch.description,evidence.description(signals.description))
        const title=similarity(role.title,evidence.title(signals.title))
        const duties=similarity(role.experience,evidence.duties(signals.duties))
-       const roleFit=role.experience?.trim()
-         ? 0.4*description+0.25*title+0.35*duties
-         : 0.4*description+0.6*title
+       // Give the opening 55% of the score. A title carries the full role
+       // weight when the poster hasn't provided responsibilities.
+       const roleFit=role.experience?.trim()?0.25*title+0.30*duties:0.55*title
+       const projectFit=roleFit+0.10*description
        const fields=[pitch.description,role.title,role.experience].map(text=>' '+tagWords(text).join(' ')+' ')
        const directlyMatches=tag=>fields.some(text=>text.includes(' '+tag+' '))
        const exactInterest=interests.some(directlyMatches)
        const raw=signals.interest
        // Calibrate against a fixed range so unrelated projects cannot change interest fit.
-       let score=roleFit
+       let score=projectFit/0.65
        if(interests.length&&(exactInterest||Number.isFinite(raw))){
          const interestFit=exactInterest?1:Math.max(0,Math.min(1,(raw-0.82)/0.1))
-         score=0.6*interestFit+0.4*roleFit
+         score=projectFit+0.35*interestFit
        }
        const recommended=exactInterest||(interests.length>0&&raw>=0.85)||skills.some(directlyMatches)
        if(!matches.has(pitch.id)||score>matches.get(pitch.id).score){
