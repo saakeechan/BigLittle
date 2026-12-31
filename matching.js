@@ -32,7 +32,7 @@ const matchmaking=(()=>{
    const focus=new Set([...fields,...description])
    return {
      major:major(p.major),fields,description,focus,roles:p.roles||[],
-     need:terms(p.need),offer:terms(p.skills),
+     need:terms(p.need),skills:terms(p.skills),
      goals:terms(p.goals),hobbies:terms(p.hobbies)
    }
  }
@@ -57,7 +57,7 @@ const matchmaking=(()=>{
    const desired=desiredRoles(viewer)
    const candidates=directory.filter(p=>p.id!==viewer.id).map(p=>({id:p.id,...features(p)}))
    const matches=new Map()
-   if(!target.major&&!target.focus.size&&!target.need.size&&!target.offer.size)return matches
+   if(!target.major&&!target.focus.size&&!target.need.size&&!target.skills.size)return matches
 
    // Specific terms count more than words that appear across the directory.
    const labels=new Map()
@@ -66,7 +66,7 @@ const matchmaking=(()=>{
    }
    const frequency=new Map()
    for(const peer of candidates){
-     for(const word of new Set([...peer.focus,...peer.need,...peer.offer])){
+     for(const word of new Set([...peer.focus,...peer.need,...peer.skills])){
        frequency.set(word,(frequency.get(word)||0)+1)
      }
    }
@@ -90,14 +90,14 @@ const matchmaking=(()=>{
    const tagGive=calibrate(scores,'tagGive')
    const tagReceive=calibrate(scores,'tagReceive')
    for(const peer of candidates){
-     if(!peer.major&&!peer.focus.size&&!peer.need.size&&!peer.offer.size)continue
+     if(!peer.major&&!peer.focus.size&&!peer.need.size&&!peer.skills.size)continue
      const semantic=scores[peer.id]||{}
      const focus=focusScore(semantic.focus)
      const sameMajor=target.major&&target.major===peer.major
      const compatible=desired.filter(role=>peer.roles.includes(role))
      const relevant=compatible.length>0
-     const give=blend(overlap(target.offer,peer.need),giveScore(semantic.give))
-     const receive=blend(overlap(target.need,peer.offer),receiveScore(semantic.receive))
+     const give=blend(overlap(target.skills,peer.need),giveScore(semantic.give))
+     const receive=blend(overlap(target.need,peer.skills),receiveScore(semantic.receive))
      let help
      const intent=relevant?compatible:desired
      if(intent.length===1&&intent[0]==='Seeking mentorship')help=give

@@ -418,7 +418,6 @@ function edit(){
  show('<h2>Edit profile</h2><p>All fields are optional.</p><form>'+controls.join('')+'<div class="actions"><button class="primary">Save changes</button><button type="button" onclick="openItem(viewer)">Cancel</button></div></form>',()=>{
    const data=readProfile(dialog.querySelector('form'),keys)
    if(!data)return
-   if(people[viewer].offer)data.offer=people[viewer].offer
    persist('profile',data,()=>{
      $('#me').innerHTML=avatar(viewer)+icon('down')
      render()
