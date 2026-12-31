@@ -12,8 +12,8 @@ function rankedProjects(){
 }
 function projectFit(pitch){
  const match=state.projectMatches.get(pitch.id)
- if(!match||match.score<.005)return ''
- return `<div class="project-fit"><span class="compatibility">${Math.round(match.score*100)}% match</span> ${escape(pitch.openings[match.index].title)}</div>`
+ if(!match?.recommended)return ''
+ return `<div class="project-fit"><span class="compatibility">Recommended · ${Math.round(match.score*100)}% match</span> ${escape(pitch.openings[match.index].title)}</div>`
 }
 function filledCount(role){
  return role.filled+role.applications.filter(a=>a.status==='Accepted').length
@@ -42,14 +42,22 @@ function tagChoices(selected){
 }
 function projectTagFilters(){
  return `<div class="tag-choices" role="group" aria-label="Project tags">
- <button aria-pressed="${!selectedTags.length}" onclick="filterTag()">All projects</button>
+ <button aria-pressed="${!selectedTags.length&&!recommendedOnly}" onclick="filterTag()">All projects</button>
+ <button aria-pressed="${recommendedOnly}" onclick="toggleRecommended()">Recommended</button>
  ${projectTags.map(tag=>`<button aria-pressed="${selectedTags.includes(tag)}" onclick="filterTag('${tag}')">${tag}</button>`).join('')}
  </div>`
 }
 function filterTag(tag){
- if(!tag)selectedTags=[]
+ if(!tag){
+   selectedTags=[]
+   recommendedOnly=false
+ }
  else if(selectedTags.includes(tag))selectedTags=selectedTags.filter(value=>value!==tag)
  else selectedTags.push(tag)
+ render()
+}
+function toggleRecommended(){
+ recommendedOnly=!recommendedOnly
  render()
 }
 function projectToolbar(){

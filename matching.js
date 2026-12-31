@@ -139,9 +139,18 @@ const matchmaking=(()=>{
    }
    return matches
  }
+ // Keep complete tags together, including punctuation in skills like C++ and C#.
+ function tagWords(text){
+   return (text||'').normalize('NFKC').toLowerCase().match(/[\p{L}\d]+(?:\+\+|#)?/gu)||[]
+ }
+ function tagPhrases(text){
+   return (text||'').split(',').map(tag=>tagWords(tag).join(' ')).filter(Boolean)
+ }
  function rankProjects(viewer,projects,scores={}){
    const matches=new Map()
    const topics=terms(viewer.interests,viewer.skills,viewer.current,viewer.bio)
+   const interests=tagPhrases(viewer.interests)
+   const skills=tagPhrases(viewer.skills)
    const evidence={}
    for(const field of ['description','title','duties'])evidence[field]=calibrate(scores,field)
    function similarity(text,semantic){
@@ -161,11 +170,22 @@ const matchmaking=(()=>{
        const description=similarity(pitch.description,evidence.description(signals.description))
        const title=similarity(role.title,evidence.title(signals.title))
        const duties=similarity(role.experience,evidence.duties(signals.duties))
-       const score=role.experience?.trim()
+       const roleFit=role.experience?.trim()
          ? 0.4*description+0.25*title+0.35*duties
          : 0.4*description+0.6*title
+       const fields=[pitch.description,role.title,role.experience].map(text=>' '+tagWords(text).join(' ')+' ')
+       const directlyMatches=tag=>fields.some(text=>text.includes(' '+tag+' '))
+       const exactInterest=interests.some(directlyMatches)
+       const raw=signals.interest
+       // Calibrate against a fixed range so unrelated projects cannot change interest fit.
+       let score=roleFit
+       if(interests.length&&(exactInterest||Number.isFinite(raw))){
+         const interestFit=exactInterest?1:Math.max(0,Math.min(1,(raw-0.82)/0.1))
+         score=0.6*interestFit+0.4*roleFit
+       }
+       const recommended=exactInterest||(interests.length>0&&raw>=0.85)||skills.some(directlyMatches)
        if(!matches.has(pitch.id)||score>matches.get(pitch.id).score){
-         matches.set(pitch.id,{score,index})
+         matches.set(pitch.id,{score,index,recommended})
        }
      })
    }

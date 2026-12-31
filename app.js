@@ -27,7 +27,7 @@ $('#department').innerHTML=icon('gear')+'Campus community'
 $('#inbox').innerHTML=icon('mail')
 $('.search').insertAdjacentHTML('afterbegin',icon('search'))
 const options=(list,all,value)=>'<option value="">'+all+'</option>'+list.map(x=>'<option '+(value===x?'selected':'')+'>'+x+'</option>').join('')
-let page,selectedTags=[]
+let page,selectedTags=[],recommendedOnly=false
 function picker(panel,label,choices){
  const options=choices.map(value=>`<label><input type="checkbox" value="${escape(value)}">${escape(value)}</label>`).join('')
  panel.innerHTML=`<summary class="outline">${label}</summary><fieldset aria-label="${label}">${options}<button type="button">Clear selections</button></fieldset>`
@@ -60,6 +60,7 @@ function go(next){
  $('#me').innerHTML=avatar(viewer)+icon('down')
  page=next
  selectedTags=[]
+ recommendedOnly=false
  query.value=''
  query.placeholder=page==='Projects'?'Search projects, roles, or skills':'Search names, interests, skills, or courses'
  const choices=new Map(majors.map(name=>[matchmaking.major(name),name]))
@@ -157,6 +158,7 @@ function render(){
      if(selectedMajors.length&&!selectedMajors.includes(matchmaking.major(p.major)))continue
      if(levels.length&&!levels.includes(p.stage))continue
      if(activities.length&&!activities.some(activity=>p.roles.includes(activity)))continue
+     if(project&&recommendedOnly&&!state.projectMatches.get(item.id)?.recommended)continue
      if(project&&selectedTags.length&&!selectedTags.some(tag=>item.tags.includes(tag)))continue
      const score=words.length?searchScore(words,p,project?[item]:projectsBy(p.id),project):0
      if(score>=0)results.push({id:item.id,score})
@@ -166,7 +168,8 @@ function render(){
    total+=cards.length
    if(cards.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${cards.length}</span></h2><div class="grid">${cards.join('')}</div>`
  }
- if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page)">Clear search and selections</button></p>'
+ if(!total&&recommendedOnly)html+='<h2>No recommendations found</h2><p><button onclick="go(page)">Show all projects</button></p>'
+ else if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page)">Clear search and selections</button></p>'
  $('#results').innerHTML=html
 }
 query.oninput=render
