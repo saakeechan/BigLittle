@@ -7,6 +7,7 @@ returns jsonb language sql immutable set search_path = '' as $$
   )
 $$;
 
--- Refresh only embeddings previously built using the retired profile field.
-select biglittle.enqueue_embedding(id)
-from public.people where trim(profile->>'offer')<>'';
+-- Let the existing match signal recovery process pick up stale jobs gradually.
+update biglittle.embeddings e set job=gen_random_uuid(),queued_at=now()-interval '6 minutes',
+  request_id=null,offer=null
+from public.people p where p.id=e.member and trim(p.profile->>'offer')<>'';

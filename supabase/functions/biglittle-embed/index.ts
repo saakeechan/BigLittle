@@ -37,7 +37,7 @@ Deno.serve(async request => {
       ticket,
       focus_vector: await embed(input.focus),
       need_vector: await embed(input.need),
-      offer_vector: await embed(input.offer),
+      skills_vector: await embed(input.skills),
     })
     return Response.json({ stored })
   } catch (error) {

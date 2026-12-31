@@ -28,7 +28,7 @@ returns jsonb language sql immutable set search_path = '' as $$
   select jsonb_build_object(
     'focus',trim(concat_ws(' ',left(profile->>'interests',300),left(profile->>'skills',250),left(profile->>'bio',700))),
     'need',trim(left(profile->>'need',700)),
-    'offer',trim(concat_ws(' ',left(profile->>'offer',700),left(profile->>'skills',250)))
+    'offer',trim(left(profile->>'skills',250))
   )
 $$;
 
