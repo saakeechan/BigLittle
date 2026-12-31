@@ -18,9 +18,11 @@
 .access small{display:block;text-align:center}
 .setup #entry{max-width:640px;padding:36px 0 70px}
 .setup form{background:white;border:1px solid #e2e1dd;border-radius:18px;padding:clamp(18px,4vw,34px)}
-.progress,.feed-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+body:not(.welcome) .hero{display:none}
+body:not(.welcome) .tools{margin-top:26px}
+.progress{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .progress{margin-bottom:14px;color:#656660}
-.progress button,.feed-heading button{font-size:14px;color:#ad4515}
+.progress button{font-size:14px;color:#ad4515}
 .steps{display:flex;gap:6px;margin-bottom:24px}
 .steps span{flex:1;height:5px;background:#e9e8e4;border-radius:5px}
 .steps .done{background:#f26829}
@@ -33,7 +35,6 @@
 .goal-list label span{display:grid;gap:3px;font-weight:650;font-size:16px}
 .goal-list input{flex:none}
 .setup fieldset input{flex:none}
-.feed-heading h2{font-size:23px}
 @media(max-width:900px){
  .welcome:not(.setup) main{display:block;min-height:0;padding:24px 0 48px}
  .welcome .hero{padding:24px;margin:0 auto 32px;max-width:600px}

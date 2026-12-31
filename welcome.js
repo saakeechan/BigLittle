@@ -19,7 +19,7 @@ function startSession(){
  document.body.classList.remove('welcome','setup')
  entry.replaceChildren()
  draft=null
- go('Home')
+ go('People')
 }
 function signOut(){
  clearTimeout(matchTimer)
@@ -32,7 +32,7 @@ function signOut(){
  query.value=''
  login()
 }
-$('.logo').onclick=()=>document.body.classList.contains('welcome')?signOut():go('Home')
+$('.logo').onclick=()=>document.body.classList.contains('welcome')?signOut():go('People')
 
 function login(register=false,email=''){
  document.body.className='welcome'
@@ -99,13 +99,13 @@ function setupStep(index){
  const controls=keys.map(key=>profileControl(key,draft)).join('')
  const last=index===steps.length-1
  entry.innerHTML=`<div class="progress">Step ${index+1} of ${steps.length}
- <button id="finish">Skip to feed ${icon('arrow')}</button></div>
+ <button id="finish">Skip to People ${icon('arrow')}</button></div>
  <div class="steps">${steps.map((_,i)=>`<span class="${i<=index?'done':''}"></span>`).join('')}</div>
  <form><h2>${heading}</h2><p>${index===0?'Select all the ways you’d like to connect.':index<=2?'Your major, interests, skills and introduction help us find your best matches.':'Everything here is optional. You can update it later in Edit profile.'}</p>
  ${controls}<div class="actions">
  <button type="button" id="back">Back</button>
  ${last?'':'<button type="button" id="skip">Skip for now</button>'}
- <button class="primary">${last?'Go to feed':'Continue'} ${icon('arrow')}</button></div></form>`
+ <button class="primary">${last?'Go to People':'Continue'} ${icon('arrow')}</button></div></form>`
  const form=entry.querySelector('form')
  function saveStep(){
    const values=readProfile(form,keys)
@@ -138,19 +138,6 @@ function finishSignup(){
  })
 }
 
-function feed(){
- const members=rankedPeople()
- const pitches=rankedProjects().filter(p=>state.projectMatches.has(p.id))
- function section(title,target,cards){
-   if(!cards.length)return ''
-   return `<div class="feed-heading"><h2>${title}</h2><button onclick="go('${target}')">All ${target.toLowerCase()} ${icon('arrow')}</button></div>
-   <div class="grid">${cards.join('')}</div>`
- }
- const peopleSection=section(state.matches.size?'Your top matches':'Meet people','People',
-   members.slice(0,4).map(({id})=>card(id,false)))
- const projectsSection=section('Projects with open roles','Projects',pitches.slice(0,4).map(p=>card(p.id,true)))
- $('#results').innerHTML=matchPrompt()+peopleSection+projectsSection
-}
 if(new URLSearchParams(location.search).get('linkedin')==='return'){
  // Only the opener's authenticated user lookup can confirm the connection.
  const error=new URLSearchParams(location.hash.slice(1)).get('error')||new URLSearchParams(location.search).get('error')

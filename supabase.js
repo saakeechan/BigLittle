@@ -81,7 +81,7 @@ async function updateProjectMatches(snapshot){
  if(signals?.viewer===viewer&&signals.roles){
    snapshot.projectScores=signals.roles
    snapshot.projectMatches=matchmaking.rankProjects(people[viewer],Object.values(snapshot.projects),signals.roles)
-   if(['Projects','Home','Saved'].includes(page))render()
+   if(['Projects','Saved'].includes(page))render()
  }
  if(!signals||signals.pending)projectTimer=setTimeout(()=>updateProjectMatches(snapshot),60000)
 }

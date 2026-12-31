@@ -1,6 +1,5 @@
 const $=selector=>document.querySelector(selector)
 const icons={
- Home:'M3 10l9-8 9 8v11h-7v-7h-4v7H3z',
  People:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q5 1 4 7',
  Projects:'M3 6q0-2 2-2h5l3 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2z M3 10h19',
  Saved:'M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z',
@@ -70,8 +69,7 @@ function go(next){
  picker(pickers[0],'Major',[...choices.values()].sort())
  picker(pickers[1],'Academic level',stages)
  picker(pickers[2],'Community activity',roles)
- $('.tools').hidden=page==='Home'
- $('nav').innerHTML=['Home','People','Projects','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
+ $('nav').innerHTML=['People','Projects','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
  render()
 }
 function rankedPeople(){
@@ -144,7 +142,6 @@ function searchScore(words,person,pitches,project){
 }
 
 function render(){
- if(page==='Home')return feed()
  const [major,levels,activities]=pickers.map(selectedValues)
  const selectedMajors=major.map(matchmaking.major)
  const words=searchWords(query.value)
