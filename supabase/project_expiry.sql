@@ -67,6 +67,9 @@ begin
    end if;
    if action='pitch' then
      if pid is not null and item.owner<>me then raise exception 'Owner required'; end if;
+     if jsonb_typeof(data->'ownerRole') is distinct from 'string'
+        or (data->>'ownerRole') !~ '[^[:space:]]' or length(data->>'ownerRole')>80
+        then raise exception 'Your project role is required (up to 80 characters)'; end if;
      if coalesce(trim(data->>'title'),'')='' or coalesce(trim(data->>'description'),'')='' or jsonb_typeof(data->'tags') is distinct from 'array'
        or jsonb_typeof(data->'openings') is distinct from 'array' or jsonb_array_length(data->'openings')=0 then raise exception 'Invalid pitch'; end if;
      for role_data in select value from jsonb_array_elements(data->'openings') loop
@@ -98,7 +101,7 @@ begin
      if expiry is distinct from previous_expiry and (expiry < today or expiry > posted+90) then
        raise exception 'Choose an expiry date within 90 days of posting';
      end if;
-     item.pitch := jsonb_build_object('postedOn',posted,'expiresOn',expiry,'allowResume',coalesce((data->>'allowResume')::boolean,false),'title',data->>'title','description',data->>'description','tags',data->'tags','openings',openings);
+     item.pitch := jsonb_build_object('ownerRole',trim(data->>'ownerRole'),'postedOn',posted,'expiresOn',expiry,'allowResume',coalesce((data->>'allowResume')::boolean,false),'title',data->>'title','description',data->>'description','tags',data->'tags','openings',openings);
      if pid is null then
        insert into biglittle.projects(owner,pitch) values(me,item.pitch) returning id into pid;
      else

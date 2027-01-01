@@ -22,7 +22,10 @@ const {supabase,viewResume}=(()=>{
        throw new Error('Session expired. Sign in again.')
      }
      if(result.error_code==='invalid_credentials'||result.code==='invalid_credentials'){
-       throw new Error('Incorrect email or password. Try again.')
+       throw Object.assign(new Error('Incorrect email or password. Try again.'),{code:'invalid_credentials'})
+     }
+     if(result.error_code==='user_not_found'||result.code==='user_not_found'){
+       throw new Error('Email not found. Create a new account to get started.')
      }
      throw new Error(result.msg||result.message||'Supabase request failed.')
    }
@@ -94,6 +97,7 @@ const {supabase,viewResume}=(()=>{
      await pending
    },
    load:()=>request('/rest/v1/rpc/biglittle_load',{}),
+   chat:(op,peer_id,params={})=>request('/rest/v1/rpc/biglittle_chat',{op,peer_id,...params},AbortSignal.timeout(15000)),
    inboxCount:()=>request('/rest/v1/rpc/biglittle_inbox_count',{}),
    signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
    projectSignals:()=>request('/rest/v1/rpc/biglittle_project_signals',{},AbortSignal.timeout(5000)),
@@ -146,6 +150,7 @@ async function refresh(){
  clearTimeout(matchTimer)
  clearTimeout(projectTimer)
  snapshot.projects??={}
+ populateDemoCourses(snapshot)
  // Bookmarks and messages refresh the directory too. Keep its existing order
  // when the profile data and completed embeddings are still current.
  const previous=state?.signals

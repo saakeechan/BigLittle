@@ -1,5 +1,8 @@
 const $=selector=>document.querySelector(selector)
 const icons={
+ Connections:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 9h10 M7 13h6',
+ pin:'M8 3h8l-1 8 4 4H5l4-4z M12 15v7',
+ lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
  People:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q5 1 4 7',
  Projects:'M3 6q0-2 2-2h5l3 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2z M3 10h19',
  Saved:'M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z',
@@ -56,7 +59,9 @@ document.addEventListener('click',event=>{
 function selectedValues(panel){
  return Array.from(panel.querySelectorAll('input:checked'),box=>box.value)
 }
-function go(next){
+function go(next,peer=null){
+ chat.close()
+ document.body.classList.toggle('connections',next==='Connections')
  $('#me').innerHTML=avatar(viewer)+icon('down')
  page=next
  selectedTags=[]
@@ -70,8 +75,10 @@ function go(next){
  picker(pickers[0],'Major',[...choices.values()].sort())
  picker(pickers[1],'Academic level',stages)
  picker(pickers[2],'Community activity',roles)
- $('nav').innerHTML=['People','Projects','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
- render()
+ setupCourseFilters()
+ $('nav').innerHTML=['People','Projects','Connections','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
+ if(page==='Connections')chat.open(peer)
+ else render()
 }
 function rankedPeople(){
  return state.people.filter(p=>p.id!==viewer).sort((a,b)=>
@@ -101,12 +108,12 @@ function card(id,project){
  const p=people[i],key=(project?'p':'m')+id
  const saved=state.saved.includes(key)
  const button=`<button class="mark ${saved?'on':''}" aria-label="${saved?'Unsave':'Save'} ${escape(project?pitch.title:p.name)}" aria-pressed="${saved}" onclick="event.stopPropagation();save('${key}')">${icon('Saved')}</button>`
- const skills=(p.skills||'').split(',').filter(Boolean).slice(0,3)
+
  return `<article onclick="${project?'viewProject':'openItem'}(${id})">
  ${identity(i,button,!project)}${project?projectBadge(pitch):badge(p)}
- ${project?'<h3 class="project">'+escape(pitch.title)+'</h3>'+projectFit(pitch):''}
+ ${project?'<h3 class="project">'+escape(pitch.title)+'</h3><div class="owner-role">'+escape(ownerRole(pitch))+' &middot; Owner</div>'+projectFit(pitch):''}
  <p>${escape(project?pitch.description:p.bio)}</p>
- ${project?pitch.openings.map(openingSummary).join(''):'<div class="tags">'+skills.map(x=>'<span>'+escape(x.trim())+'</span>').join('')+'</div>'}
+ ${project?pitch.openings.map(openingSummary).join(''):personSummary(p)}
  <button class="view">View ${project?'project':'profile'} ${icon('arrow')}</button></article>`
 }
 function save(key){
@@ -121,11 +128,11 @@ function searchScore(words,person,pitches,project){
  const fields=[
    [5,person.name],
    [4,person.skills,person.interests,person.major,matchmaking.major(person.major)],
-   [3,person.bio,person.need,person.team,person.completed,person.current],
+   [3,person.bio,person.need,person.team,person.current,semesterCourses(person.current).map(c=>c.code.replace(' ',''))],
    [2,person.stage,person.roles,person.goal,person.hobbies,person.goals]
  ]
  for(const pitch of pitches){
-   fields.push([project?5:3,pitch.title,pitch.tags,pitch.openings.map(o=>o.title)],
+   fields.push([project?5:3,pitch.title,ownerRole(pitch),pitch.tags,pitch.openings.map(o=>o.title)],
      [2,pitch.description,pitch.openings.map(o=>o.experience)])
  }
  const index=fields.map(([weight,...values])=>[weight,searchWords(values.join(' '))])
@@ -143,6 +150,7 @@ function searchScore(words,person,pitches,project){
 }
 
 function render(){
+ if(page==='Connections')return
  const [major,levels,activities]=pickers.map(selectedValues)
  const selectedMajors=major.map(matchmaking.major)
  const words=searchWords(query.value)
@@ -158,15 +166,17 @@ function render(){
      if(selectedMajors.length&&!selectedMajors.includes(matchmaking.major(p.major)))continue
      if(levels.length&&!levels.includes(p.stage))continue
      if(activities.length&&!activities.some(activity=>p.roles.includes(activity)))continue
+     if(page!=='Projects'&&courseFilter.value&&!semesterCourses(p.current).some(c=>
+       c.code===courseFilter.value&&(!sectionFilter.value||c.section===sectionFilter.value)))continue
      if(project&&recommendedOnly&&!state.projectMatches.get(item.id)?.recommended)continue
      if(project&&selectedTags.length&&!selectedTags.some(tag=>item.tags.includes(tag)))continue
-     const score=words.length?searchScore(words,p,project?[item]:projectsBy(p.id),project):0
+     const score=words.length?searchScore(words,p,project?[item]:profileProjects(p.id).map(entry=>entry.pitch),project):0
      if(score>=0)results.push({id:item.id,score})
    }
    results.sort((a,b)=>b.score-a.score)
    const cards=results.map(({id})=>card(id,project))
    total+=cards.length
-   if(cards.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${cards.length}</span></h2><div class="grid">${cards.join('')}</div>`
+   if(cards.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${cards.length}</span></h2><div class="grid ${project?'':'people-grid'}">${cards.join('')}</div>`
  }
  if(!total&&recommendedOnly)html+='<h2>No recommendations found</h2><p><button onclick="go(page)">Show all projects</button></p>'
  else if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page)">Clear search and selections</button></p>'
@@ -205,19 +215,20 @@ function openItem(i,review=null){
    const url=profileUrl(p[key]||'')
    return url?`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''
  }).join('')
- const keys=['need','interests','skills','completed','current','team','hobbies','goals']
+ const keys=['need','interests','skills','team','hobbies','goals']
  const details=keys.filter(k=>p[k]).map(k=>{
    const value=['skills','interests'].includes(k)?'<div class="tags">'+profileTags(p[k]).map(tag=>'<span>'+escape(tag)+'</span>').join('')+'</div>':escape(p[k])
    return '<div class="detail"><b>'+fields[k]+'</b>'+value+'</div>'
  }).join('')
  const connection=state.messages[i]||state.incoming[i]
- const action=i===viewer?'edit()':connection?'syncDirectory()':'compose('+i+')'
- const text=i===viewer?'Edit profile':connection?.status==='Accepted'?'Connected':connection?'View request':'Connect'
- const projects=projectsBy(i).map(pitch=>`<div class="detail"><b>${escape(pitch.tags.join(' · '))}</b><button onclick="viewProject(${pitch.id})">${escape(pitch.title)} ${icon('arrow')}</button></div>`).join('')
+ const connected=connection?.status==='Accepted'
+ const action=i===viewer?'edit()':connected?"dialog.close();go('Connections',"+Number(i)+")":connection?'syncDirectory()':'compose('+i+')'
+ const text=i===viewer?'Edit profile':connected?'Chat':connection?'View request':'Connect'
+ const projects=projectLinks(i)
  const controls=review?reviewControls(...review):`<div class="actions"><button class="primary" onclick="${action}">${text}</button>
  ${i===viewer?'<button class="outline" onclick="applications()">Applications</button><button onclick="signOut()">Log out</button>':''}</div>`
  show(`<div data-match-profile="${i}">${profileHeader(i)}</div><p>${escape(p.bio)}</p>${links?'<div class="links">'+links+'</div>':''}
- ${controls}${projects}${details}`)
+ ${controls}${courseDetails(p)}${projects?'<div class="detail"><b>Projects</b>'+projects+'</div>':''}${details}`)
 }
 function linkedInStatus(button,connected,message=''){
  button.disabled=connected
@@ -373,6 +384,7 @@ function setupProfileTags(root){
 function profileControl(key,profile){
    const label=fields[key]
    const value=profile[key]
+   if(key==='current')return '<section class="coursework"></section>'
    if(key==='goal')return goalControl(profile)
    if(key==='linkedin')return `<div class="linkedin-control">
      <button type="button" class="outline" onclick="connectLinkedIn(this)"><span class="linkedin-mark" aria-hidden="true">in</span><span>Connect LinkedIn</span></button>
@@ -401,6 +413,11 @@ function readProfile(form,keys){
      data.roles=[...new Set(goals.filter(g=>selected.includes(g.name)).map(g=>g.role))]
      continue
    }
+   if(key==='current'){
+     data.current=form.querySelector('.coursework').readCourses()
+     if(data.current==null)return
+     continue
+   }
    data[key]=form.elements[key]?.readTags?.()??values.get(key).trim()
    let error=''
    if(key in profileLinks&&data[key]&&!profileUrl(data[key]))error='Enter a valid website address.'
@@ -421,6 +438,8 @@ function edit(){
  show('<h2>Edit profile</h2><p>All fields are optional.</p><form>'+controls.join('')+'<div class="actions"><button class="primary">Save changes</button><button type="button" onclick="openItem(viewer)">Cancel</button></div></form>',()=>{
    const data=readProfile(dialog.querySelector('form'),keys)
    if(!data)return
+   // Preserve hidden history when replacing the profile.
+   if(people[viewer].completed)data.completed=people[viewer].completed
    persist('profile',data,()=>{
      $('#me').innerHTML=avatar(viewer)+icon('down')
      render()
@@ -428,6 +447,7 @@ function edit(){
    })
  })
  setupProfileTags(dialog)
+ setupCoursework(dialog.querySelector('form'),people[viewer])
  checkLinkedIn(dialog)
 }
 function compose(i){
@@ -450,5 +470,25 @@ function requests(){
  <h3>Sent</h3>${list(state.messages,true)}`)
 }
 function respondConnection(member,status){
- persist('connection',{member,status},requests)
+ persist('connection',{member,status},()=>{
+   if(status==='Accepted'){
+     dialog.close()
+     go('Connections',Number(member))
+   }else requests()
+ })
+}
+
+function personSummary(person){
+ const interests=profileTags(person.interests)
+ const courses=semesterCourses(person.current).map(c=>c.code).filter(Boolean)
+ function group(label,content){
+   return content?'<div class="summary-group"><b>'+label+'</b>'+content+'</div>':''
+ }
+ function tags(values){
+   return values.length?'<div class="tags">'+values.map(value=>'<span>'+escape(value)+'</span>').join('')+'</div>':''
+ }
+ return group('I’m looking for',person.need?'<p>'+escape(person.need)+'</p>':'')+
+   group('Fields of interest',tags(interests))+
+   group('Courses this semester',tags([...new Set(courses)].slice(0,5))||'<small>No courses listed</small>')+
+   group('Projects',projectLinks(person.id))
 }

@@ -54,3 +54,42 @@ body:not(.welcome) .tools{margin-top:26px}
  #entry .primary{padding:13px}
 }
 @media(max-width:390px){nav svg{display:none}.setup .actions button{font-size:13px}}
+.coursework{margin:24px 0;min-width:0}
+.coursework h3{margin:0 0 4px}
+.coursework button{display:inline-block;text-align:left;white-space:normal;overflow-wrap:anywhere;max-width:100%;margin:3px 5px 3px 0;border:1px solid #deded9;border-radius:12px;padding:7px 10px;font-size:13px}
+.coursework button:hover{border-color:#6550af}
+.course-records b,.course-review small{display:block;margin:12px 0 5px;font-size:13px}
+.course-records button{background:#eeebff;color:#574299}
+.course-options{max-height:290px;overflow:auto}
+.course-options summary{padding:10px 0;cursor:pointer;font-size:14px;font-weight:650}
+.course-review{padding:14px;background:#fff3e9;border-radius:12px;margin:10px 0}
+.course-review label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;font-weight:500}
+.course-review input[type=checkbox]{width:17px;height:17px;accent-color:#df5316}
+.course-review select{max-width:100%;margin:5px 0}
+.course-review button:first-of-type{background:#222;color:white}
+
+@media(min-width:901px){.people-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.people-grid article{min-width:0;overflow-wrap:anywhere}
+.people-grid article p{flex:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.people-grid .view{margin-top:auto}
+.summary-group{margin-bottom:16px;font-size:14px}
+.summary-group b{display:block;font-size:13px;color:#686962;margin-bottom:6px}
+.summary-group p,.summary-group .tags{margin:0}
+.posted{color:#a63d10;text-align:left;padding:3px 0;font-size:14px;white-space:normal}
+.posted svg{width:16px;flex:none}
+.course-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;padding:12px;border-radius:12px;background:#f6f6f3}
+.course-row label{min-width:0;margin:0;font-size:13px}
+.course-row label:last-of-type{grid-column:1/-1}
+.course-row button{justify-self:start}
+.coursework>button{color:#a63d10;background:white}
+@media(max-width:440px){.course-row{grid-template-columns:1fr}}
+
+.posted{display:flex;width:100%;justify-content:flex-start;flex-wrap:wrap;gap:4px 8px;overflow-wrap:anywhere;padding:6px 0}
+.posted .project-role,.owner-role{font-size:13px;font-weight:550;color:#356358}
+.posted .project-role{background:#e8f5ee;border-radius:6px;padding:3px 7px}
+.posted svg{margin-left:auto}
+.owner-role{margin-top:6px}
+
+.course-detail{overflow-wrap:anywhere;padding:7px 0;font-size:14px}
+.course-detail strong{color:#235e50}
+.course-detail strong{white-space:nowrap}

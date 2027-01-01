@@ -8,7 +8,7 @@ const goals=[
 const steps=[
  ['What brings you here?',['goal']],
  ['Introduce yourself',['name','major','stage','bio']],
- ['Your fields and skills',['interests','skills','completed','current','team']],
+ ['Your fields and skills',['interests','skills','current','team']],
  ['How would you like to connect?',['need']],
  ['Beyond the classroom',['hobbies','goals']],
  ['Share your links',Object.keys(profileLinks)]
@@ -22,6 +22,8 @@ function startSession(){
  go('People')
 }
 function signOut(){
+ chat.close()
+ document.body.classList.remove('connections')
  clearTimeout(matchTimer)
  supabase.logout().catch(()=>{})
  dialog.close()
@@ -68,6 +70,10 @@ function login(register=false,email=''){
      supabase.logout().catch(()=>{})
      form.elements.password.value=''
      form.querySelector('[role=status]').textContent=error.message
+     if(!register&&error.code==='invalid_credentials'){
+       form.querySelector('[role=status]').textContent='Email not found? Create a new account below, or check your email and password and try again.'
+       $('#alternate').textContent='Create a new account'
+     }
      document.body.inert=false
      form.elements.password.focus()
    }finally{
@@ -114,6 +120,7 @@ function setupStep(index){
    return true
  }
  setupProfileTags(form)
+ setupCoursework(form,draft)
  if(keys.includes('linkedin'))checkLinkedIn(form)
  $('#back').onclick=()=>{
    if(index===0)return signOut()

@@ -5,6 +5,25 @@ function opening(title,experience,capacity=1,filled=0){
 function projectsBy(owner){
  return Object.values(state.projects).filter(pitch=>pitch.owner===owner)
 }
+function ownerRole(pitch){
+ return pitch.ownerRole?.trim()||'Project lead'
+}
+function profileProjects(member){
+ const result=[]
+ for(const pitch of Object.values(state.projects)){
+   const owner=pitch.owner===member
+   const titles=owner?[ownerRole(pitch)]:pitch.openings
+     .filter(role=>role.applications.some(a=>a.member===member&&a.status==='Accepted'))
+     .map(role=>role.title)
+   if(titles.length)result.push({pitch,owner,role:[...new Set(titles)].join(', ')})
+ }
+ return result.sort((a,b)=>Number(b.owner)-Number(a.owner)||b.pitch.id-a.pitch.id)
+}
+function projectLinks(member){
+ return profileProjects(member).map(({pitch,owner,role})=>
+   `<button class="posted" onclick="event.stopPropagation();viewProject(${pitch.id})"><span>${escape(pitch.title)}</span><span class="project-role">${escape(role)}${owner?' &middot; Owner':''}</span>${icon('arrow')}</button>`
+ ).join('')
+}
 function rankedProjects(){
  return Object.values(state.projects||{}).filter(p=>!projectExpired(p))
    .sort((a,b)=>{
@@ -90,7 +109,7 @@ function viewProject(id){
      `<button onclick="openItem(${app.member})">${escape(people[app.member].name)}</button>`).join('')
    return `<section class="opening-detail">${openingSummary(role)}<p>${escape(role.experience)}</p>${team?'<div class="actions"><strong>Team</strong>'+team+'</div>':''}${action}</section>`
  }).join('')
- show(`${identity(pitch.owner)}${projectBadge(pitch)}
+ show(`${identity(pitch.owner)}<div class="owner-role">${escape(ownerRole(pitch))} &middot; Owner</div>${projectBadge(pitch)}
  <h2 class="project">${escape(pitch.title)}</h2>${projectFit(pitch)}<p>${escape(pitch.description)}</p>
  ${owner.team?'<small>'+escape(owner.team)+'</small>':''}
  <div class="actions"><button class="outline" onclick="openItem(${pitch.owner})">View proposer</button>
@@ -135,6 +154,7 @@ function pitchProject(id){
      <small>Applications close at the end of this day (UTC), up to 90 days after posting.</small>`
  show(`<h2>${existing?'Edit pitch':'Pitch a project'}</h2>
  <form><label>Project title<input name="projectTitle" required pattern=".*\\S.*" value="${escape(pitch.title)}"></label>
+ <label>Your role on this project<input name="ownerRole" required maxlength="80" pattern=".*\\S.*" placeholder="e.g. Lead designer" value="${escape(existing?ownerRole(pitch):'')}"></label>
  <fieldset><legend>Applications</legend>
  <label><input type="checkbox" name="allowResume" ${pitch.allowResume?'checked':''}> Let applicants attach a résumé or CV (PDF)</label>
  </fieldset>
@@ -159,7 +179,7 @@ function pitchProject(id){
      capacity:Number(group.querySelector('[name=capacity]').value)
    }))
    const tags=projectCategories(new FormData(dialog.querySelector('form')).getAll('tags'))
-   persist('pitch',{id,version:existing?.version,title:data.projectTitle.trim(),description,tags,openings,allowResume:!!data.allowResume,expiresOn:data.expiresOn??pitch.expiresOn},key=>{
+   persist('pitch',{id,version:existing?.version,title:data.projectTitle.trim(),ownerRole:data.ownerRole.trim(),description,tags,openings,allowResume:!!data.allowResume,expiresOn:data.expiresOn??pitch.expiresOn},key=>{
      go('Projects')
      viewProject(key)
    })
