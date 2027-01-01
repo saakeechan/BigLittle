@@ -10,5 +10,5 @@ function projectCategories(tags){
  return [...projectTags,...researchTypes].filter(tag=>categories.has(tag))
 }
 const fields={
- name:'Name', major:'Major', stage:'Academic stage', goal:'Community activity', ...profileLinks, bio:'Introduction', skills:'Skills', interests:'Fields of interest', /* completed:'Courses taken', */ current:'This semester', hobbies:'Hobbies', goals:'Future goals', need:'I’m looking for', team:'Clubs and teams'
+ name:'Name', major:'Major', stage:'Academic stage', goal:'Community activity', ...profileLinks, bio:'Introduction', skills:'Skills', interests:'Fields of interest', /* completed:'Courses taken', */ current:'Courses for Spring 2027', hobbies:'Hobbies', goals:'Future goals', need:'I’m looking for', team:'Clubs and teams'
 }

@@ -1,0 +1,77 @@
+dialog:has(.interview-choice){width:min(1080px,96%)}
+dialog:has(.interview-schedule){width:min(1080px,96%);max-height:95dvh;padding:clamp(14px,2.5vw,28px)}
+.meeting-details,.calendar-controls{display:grid;align-items:end;gap:14px}
+.meeting-details{grid-template-columns:1fr 1.2fr 2.5fr}
+.calendar-controls{grid-template-columns:1.3fr 1fr 1fr}
+.interview-schedule fieldset{min-width:0;padding:16px 20px 18px;border-radius:18px}
+.interview-schedule label{display:grid;min-width:0;margin:0;gap:6px;font-weight:650}
+.interview-schedule input,.interview-schedule select{width:100%;height:44px}
+.interview-schedule [hidden]{display:none}
+.interview-schedule legend{padding:0 6px}
+.availability,.availability-key,.date-footer,.date-navigation{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.availability{flex-wrap:wrap;margin:18px 0 12px}
+.availability p{margin:0;font-size:14px}
+.availability-key{color:#686962;font-size:13px}
+.availability-key i{width:15px;height:15px;border-radius:5px;background:#eff1ed}
+.availability-key i:last-child{background:#237a69;margin-left:8px}
+.schedule-layout{display:flex;align-items:flex-start;gap:16px;margin-bottom:12px}
+.date-picker{flex:0 0 285px;padding:14px;border-radius:16px;background:#faf8f4;border:1px solid #eee9de;user-select:none}
+.date-navigation button{height:32px;width:32px;background:white;border-radius:10px;font-size:22px;border:1px solid #eee9de}
+.date-navigation button:disabled{opacity:.35;cursor:default}
+.date-headings,.date-cells{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.date-headings{text-align:center;margin:14px 0 6px;color:#73766f;font-size:12px;font-weight:700}
+.date-cells button{touch-action:none;border-radius:9px;aspect-ratio:1;font-size:14px;font-weight:550}
+.date-cells button:disabled{color:#b9bbb5;cursor:default}
+.date-cells button[aria-current]{box-shadow:inset 0 0 0 1px #dc713a}
+.date-cells button:enabled:hover{background:#ffe5d4;color:#96390e}
+.date-cells button[aria-pressed=true],.date-cells button[aria-pressed=true]:hover{background:#c84c17;color:white}
+.date-footer{font-size:13px;font-weight:650;margin:13px 0 8px;border-top:1px solid #e8e6df;padding-top:12px}
+.date-footer button{color:#ae4213}
+.date-picker small{display:block;line-height:1.5}
+.time-grid{
+  position:relative;display:flex;flex:1;min-width:0;gap:4px;overflow:auto;max-height:48dvh;
+  padding:0 9px 10px 0;border:1px solid #e7e9e4;border-radius:16px;
+  user-select:none;font-variant-numeric:tabular-nums;scroll-padding-top:49px
+}
+.time-grid p{margin:auto;padding:35px 12px;text-align:center}
+.time-grid:has(p){min-height:min(360px,48dvh);background:#fafbf9}
+.time-grid section{display:grid;flex:1;min-width:62px;grid-template-rows:46px;grid-auto-rows:25px;row-gap:3px;align-content:start}
+.time-grid strong,.offered-days strong{position:sticky;top:0;z-index:1;display:grid;align-content:center;background:white;text-align:center;font-size:14px;font-weight:650}
+.time-grid small,.offered-days small{font-size:12px;color:#70746e}
+.time-grid .time-axis{position:sticky;left:0;z-index:2;flex:0 0 78px;background:white}
+.time-axis span{font-size:12px;text-align:right;padding-right:6px;align-self:center;color:#424943;font-weight:600}
+.time-axis span:nth-child(odd){color:#767b74;font-weight:400}
+.time-grid button{touch-action:none;background:#eff1ed;border-radius:6px}
+.time-grid button:enabled:hover{background:#d5ebe5}
+.time-grid button[aria-pressed=true]{background:#237a69;color:white}
+.time-grid button[aria-pressed=true]:after{content:'';width:4px;height:8px;border:solid white;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
+.time-grid button[aria-pressed=true]:hover{background:#18594d}
+.time-grid button:disabled{background:repeating-linear-gradient(135deg,#fafafa 0 4px,#eee 4px 5px);cursor:default}
+.time-grid button:focus-visible,.date-cells button:focus-visible{outline:2px solid #d95a21;outline-offset:-2px}
+@media(pointer:coarse){.time-grid section{grid-auto-rows:32px}}
+@media(max-width:930px){
+  .schedule-layout{flex-direction:column}
+  .date-picker{flex:auto;width:min(100%,340px);align-self:center}
+  .time-grid{flex:auto;width:100%}
+}
+.offered-days{display:flex;gap:6px;overflow:auto;max-height:45dvh;text-align:center}
+.offered-days section{flex:1;min-width:130px}
+.offered-days strong{padding:6px}
+.offered-days label{position:relative;margin:4px 0;cursor:pointer}
+.offered-days input{position:absolute;opacity:0}
+.offered-days span{background:#e1f5ed;color:#185f53;padding:9px 3px;border-radius:6px;font-size:13px}
+.offered-days input:checked+span{background:#235e50;color:white}
+.offered-days input:focus-visible+span{outline:2px solid coral;outline-offset:-2px}
+.interview-choice~form{margin-bottom:16px}
+.interview-schedule .row{justify-content:space-between;font-size:14px}
+@media(max-width:720px){
+  .meeting-details,.calendar-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .meeting-details label:last-child,.calendar-controls label:first-child{grid-column:1/-1}
+  .time-grid section{min-width:45px}
+  .interview-schedule fieldset{padding:10px}
+  .interview-schedule input,.interview-schedule select{padding:8px 5px;font-size:13px}
+  .interview-schedule .row{flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .calendar-controls{grid-template-columns:1fr}
+}

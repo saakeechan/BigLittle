@@ -253,7 +253,7 @@ function semesterCourses(value=''){
 function setupCoursework(form,profile){
  const panel=form.querySelector('.coursework')
  if(!panel)return
- panel.innerHTML='<h3>This semester</h3><small>List the courses you’re taking now. Adding your section is optional and helps classmates find you more easily.</small><datalist id="course-list"></datalist><div class="course-rows"></div><button type="button">+ Add course</button>'
+ panel.innerHTML='<h3>Courses for Spring 2027</h3><small>List the courses you’re taking now. Adding your section is optional and helps classmates find you more easily.</small><datalist id="course-list"></datalist><div class="course-rows"></div><button type="button">+ Add course</button>'
  const list=panel.querySelector('datalist')
  for(const c of mePlan.courses.values())list.append(new Option(c.title,c.code))
  const rows=panel.querySelector('.course-rows')
@@ -307,22 +307,105 @@ function setupCoursework(form,profile){
 
 const courseFilter=document.getElementById('courseFilter')
 const sectionFilter=document.getElementById('sectionFilter')
+let selectedCourse=''
 function setupCourseFilters(){
- const courses=rankedPeople().flatMap(p=>semesterCourses(p.current))
- function fill(select,label,values){
-   select.replaceChildren(new Option(label,''))
-   for(const value of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))){
-     select.append(new Option(select===sectionFilter?'Section '+value:value,value))
-   }
+ const list=document.getElementById('courseHits')
+ const catalog=new Map()
+ const normalize=text=>text.toLowerCase().replace(/[\s-]+/g,'')
+ let active=-1
+ function close(){
+   list.hidden=true
+   list.replaceChildren()
+   courseFilter.setAttribute('aria-expanded','false')
+   courseFilter.removeAttribute('aria-activedescendant')
+   active=-1
  }
- fill(courseFilter,'Current course',courses.map(c=>c.code))
- courseFilter.hidden=page==='Projects'
+ close()
+ courseFilter.value=selectedCourse=''
+ courseFilter.classList.remove('active')
+ courseFilter.parentElement.hidden=page==='Projects'||page==='Connections'
  sectionFilter.hidden=true
  sectionFilter.replaceChildren()
- courseFilter.onchange=()=>{
-   fill(sectionFilter,'All sections',courses.filter(c=>c.code===courseFilter.value).map(c=>c.section))
+ if(courseFilter.parentElement.hidden)return
+ for(const p of state.people){
+   if(p.id===viewer)continue
+   for(const {code,title,section} of semesterCourses(p.current)){
+     if(!code)continue
+     const key=normalize(code)
+     if(!catalog.has(key))catalog.set(key,{code,key,title,count:0,sections:new Set()})
+     const course=catalog.get(key)
+     course.count++
+     if(!course.title)course.title=title
+     if(section)course.sections.add(section)
+   }
+ }
+ function apply(course){
+   const code=course?.code||''
+   if(code===selectedCourse)return
+   selectedCourse=code
+   courseFilter.classList.toggle('active',!!code)
+   sectionFilter.replaceChildren(new Option('All sections',''))
+   const sections=Array.from(course?.sections||[]).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+   for(const section of sections)sectionFilter.append(new Option('Section '+section,section))
    sectionFilter.hidden=sectionFilter.options.length<2
    render()
+ }
+ function suggest(){
+   close()
+   const key=normalize(courseFilter.value)
+   if(!key)return
+   const matches=[]
+   for(const course of catalog.values()){
+     const rank=course.key===key?0:course.key.startsWith(key)?1:course.key.includes(key)?2:
+       normalize(course.title).includes(key)?3:-1
+     if(rank>=0)matches.push({course,rank})
+   }
+   matches.sort((a,b)=>a.rank-b.rank||b.course.count-a.course.count||a.course.code.localeCompare(b.course.code))
+   for(const {course} of matches.slice(0,3)){
+     const option=document.createElement('div')
+     option.id='course-hit-'+list.children.length
+     option.setAttribute('role','option')
+     option.innerHTML='<strong>'+escape(course.code)+'</strong><small>'+escape(course.title)+'</small>'
+     option.onmousedown=event=>event.preventDefault()
+     option.onclick=()=>{
+       courseFilter.value=course.code
+       close()
+       apply(course)
+     }
+     list.append(option)
+   }
+   if(!matches.length)list.innerHTML='<div role="option" aria-disabled="true">No matching courses</div>'
+   list.hidden=false
+   courseFilter.setAttribute('aria-expanded','true')
+ }
+ courseFilter.oninput=()=>{
+   apply(catalog.get(normalize(courseFilter.value)))
+   suggest()
+ }
+ courseFilter.onfocus=suggest
+ courseFilter.onblur=()=>{
+   if(selectedCourse)courseFilter.value=selectedCourse
+   close()
+ }
+ courseFilter.onkeydown=event=>{
+   if(event.key==='Escape'&&!list.hidden){
+     event.preventDefault()
+     close()
+     return
+   }
+   const step=event.key==='ArrowDown'?1:event.key==='ArrowUp'?-1:0
+   if(step&&list.hidden)suggest()
+   const options=list.children
+   if(!options.length||!options[0].onclick)return
+   if(event.key==='Enter'){
+     event.preventDefault()
+     options[Math.max(active,0)].click()
+   }else if(step){
+     event.preventDefault()
+     active=active<0?(step===1?0:options.length-1):(active+step+options.length)%options.length
+     for(const option of options)option.setAttribute('aria-selected',String(option===options[active]))
+     courseFilter.setAttribute('aria-activedescendant',options[active].id)
+   }
  }
  sectionFilter.onchange=render
 }
@@ -421,5 +504,5 @@ function courseDetails(person){
    `<div class="course-detail"><strong>${escape([c.code,c.section].filter(Boolean).join(' '))}</strong>${c.title?' - '+escape(c.title):''}</div>`
  ).join('')
  const empty=person.id===viewer?'<button class="outline" onclick="edit();dialog.querySelector(\'.course-row input\').focus()">Add courses</button>':'<small>No courses listed</small>'
- return '<section class="detail"><b>Courses this semester</b>'+(rows||empty)+'</section>'
+ return '<section class="detail"><b>Courses for Spring 2027</b>'+(rows||empty)+'</section>'
 }

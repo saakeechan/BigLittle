@@ -23,6 +23,7 @@ function startSession(){
 }
 function signOut(){
  chat.close()
+ directory=null
  document.body.classList.remove('connections')
  clearTimeout(matchTimer)
  supabase.logout().catch(()=>{})
@@ -119,6 +120,7 @@ function setupStep(index){
    Object.assign(draft,values)
    return true
  }
+ setupBio(form)
  setupProfileTags(form)
  setupCoursework(form,draft)
  if(keys.includes('linkedin'))checkLinkedIn(form)

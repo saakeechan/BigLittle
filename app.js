@@ -61,6 +61,8 @@ function selectedValues(panel){
 }
 function go(next,peer=null){
  chat.close()
+ directory=null
+ window.scrollTo(0,0)
  document.body.classList.toggle('connections',next==='Connections')
  $('#me').innerHTML=avatar(viewer)+icon('down')
  page=next
@@ -149,11 +151,33 @@ function searchScore(words,person,pitches,project){
  return score
 }
 
+const batchSize=9
+let directory
+
+function appendCards(){
+ if(!directory||viewer==null)return
+ const {grid,results,project,more}=directory
+ if(!grid.isConnected||!more.isConnected)return
+ const batch=results.slice(directory.limit,directory.limit+batchSize)
+ grid.insertAdjacentHTML('beforeend',batch.map(({id})=>card(id,project)).join(''))
+ directory.limit+=batchSize
+ if(directory.limit>=results.length)more.remove()
+}
+
+window.addEventListener('scroll',()=>{
+ if(!directory?.more.isConnected||dialog.open)return
+ if(directory.grid.getBoundingClientRect().bottom<=window.innerHeight+240)appendCards()
+},{passive:true})
+
 function render(){
  if(page==='Connections')return
  const [major,levels,activities]=pickers.map(selectedValues)
  const selectedMajors=major.map(matchmaking.major)
  const words=searchWords(query.value)
+ const filters=JSON.stringify([page,major,levels,activities,words,selectedCourse,sectionFilter.value,selectedTags,recommendedOnly])
+ // Keep the visible batch after a bookmark or a background ranking refresh.
+ const limit=directory?.filters===filters?directory.limit:batchSize
+ directory=null
  const groups=page==='Saved'?[false,true]:[page==='Projects']
  let html=page==='Projects'?projectToolbar()+projectTagFilters():matchPrompt()
  let total=0
@@ -166,21 +190,30 @@ function render(){
      if(selectedMajors.length&&!selectedMajors.includes(matchmaking.major(p.major)))continue
      if(levels.length&&!levels.includes(p.stage))continue
      if(activities.length&&!activities.some(activity=>p.roles.includes(activity)))continue
-     if(page!=='Projects'&&courseFilter.value&&!semesterCourses(p.current).some(c=>
-       c.code===courseFilter.value&&(!sectionFilter.value||c.section===sectionFilter.value)))continue
+     if(page!=='Projects'&&selectedCourse&&!semesterCourses(p.current).some(c=>
+       c.code===selectedCourse&&(!sectionFilter.value||c.section===sectionFilter.value)))continue
      if(project&&recommendedOnly&&!state.projectMatches.get(item.id)?.recommended)continue
      if(project&&selectedTags.length&&!selectedTags.some(tag=>item.tags.includes(tag)))continue
      const score=words.length?searchScore(words,p,project?[item]:profileProjects(p.id).map(entry=>entry.pitch),project):0
      if(score>=0)results.push({id:item.id,score})
    }
    results.sort((a,b)=>b.score-a.score)
-   const cards=results.map(({id})=>card(id,project))
-   total+=cards.length
-   if(cards.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${cards.length}</span></h2><div class="grid ${project?'':'people-grid'}">${cards.join('')}</div>`
+   const visible=page==='Saved'?results:results.slice(0,limit)
+   total+=results.length
+   if(results.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${results.length}</span></h2><div class="grid ${project?'':'people-grid'}">${visible.map(({id})=>card(id,project)).join('')}</div>`
+   if(page!=='Saved'&&results.length>batchSize){
+     directory={filters,results,project,limit}
+     html+='<button class="outline more-results" onclick="appendCards()">Load more '+(project?'projects':'people')+'</button>'
+   }
  }
  if(!total&&recommendedOnly)html+='<h2>No recommendations found</h2><p><button onclick="go(page)">Show all projects</button></p>'
  else if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page)">Clear search and selections</button></p>'
  $('#results').innerHTML=html
+ if(directory){
+   directory.grid=$('#results .grid')
+   directory.more=$('.more-results')
+   if(limit>=directory.results.length)directory.more.remove()
+ }
 }
 query.oninput=render
 function show(content,submit){
@@ -381,6 +414,21 @@ function setupProfileTags(root){
    add(input.value)
  }
 }
+const bioWordLimit=100
+function updateBioCount(input){
+ const words=input.value.match(/\S+/g)?.length||0
+ const over=words-bioWordLimit
+ const error=over>0?`Remove ${over} word${over===1?'':'s'} to fit the limit.`:''
+ input.nextElementSibling.textContent=`${words} / ${bioWordLimit} words`+(error?' · '+error:'')
+ input.setCustomValidity(error)
+ return !error
+}
+function setupBio(form){
+ const input=form.elements.bio
+ if(!input)return
+ input.oninput=()=>updateBioCount(input)
+ updateBioCount(input)
+}
 function profileControl(key,profile){
    const label=fields[key]
    const value=profile[key]
@@ -400,10 +448,15 @@ function profileControl(key,profile){
      <div class="suggestions"></div></div>`
    if(key in profileLinks)control=`<input name="${key}" inputmode="url" placeholder="https://" value="${escape(value)}">`
    if(key==='stage')control='<select name="stage">'+options(stages,'Unspecified',value)+'</select>'
-   else if(['bio','goals','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
+   else if(key==='bio')control=`<textarea name="bio" aria-describedby="bio-count">${escape(value)}</textarea><small id="bio-count" aria-live="polite"></small>`
+   else if(['goals','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
    return '<label>'+label+control+'</label>'
 }
 function readProfile(form,keys){
+ if(keys.includes('bio')&&!updateBioCount(form.elements.bio)){
+   form.elements.bio.reportValidity()
+   return
+ }
  const values=new FormData(form)
  const data={}
  for(const key of keys){
@@ -446,8 +499,10 @@ function edit(){
      openItem(viewer)
    })
  })
+ const form=dialog.querySelector('form')
+ setupBio(form)
  setupProfileTags(dialog)
- setupCoursework(dialog.querySelector('form'),people[viewer])
+ setupCoursework(form,people[viewer])
  checkLinkedIn(dialog)
 }
 function compose(i){
@@ -489,6 +544,6 @@ function personSummary(person){
  }
  return group('I’m looking for',person.need?'<p>'+escape(person.need)+'</p>':'')+
    group('Fields of interest',tags(interests))+
-   group('Courses this semester',tags([...new Set(courses)].slice(0,5))||'<small>No courses listed</small>')+
+   group('Courses for Spring 2027',tags([...new Set(courses)].slice(0,5))||'<small>No courses listed</small>')+
    group('Projects',projectLinks(person.id))
 }

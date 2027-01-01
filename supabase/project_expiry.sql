@@ -20,6 +20,8 @@ declare
  bytes bytea;
  meeting jsonb;
  chosen timestamptz;
+ host_time timestamp;
+ local_today date;
  ending timestamptz;
  minutes int;
  notice text;
@@ -138,11 +140,37 @@ begin
        if coalesce(minutes,0) not between 5 and 240 or coalesce(data->>'mode','') not in ('Online','In person')
          or coalesce(length(trim(data->>'location')),0) not between 1 and 500 or jsonb_typeof(data->'slots') is distinct from 'array'
          then raise exception 'Invalid meeting details'; end if;
-       if jsonb_array_length(data->'slots') not between 1 and 500 or exists(select 1 from jsonb_array_elements_text(data->'slots') s where s is null or not isfinite(s::timestamptz) or s::timestamptz<=now()) then raise exception 'Choose future times'; end if;
        meeting:=jsonb_build_object('duration',minutes,'slots',data->'slots','location',data->>'location','mode',data->>'mode');
+       if data ? 'weekly' then
+         -- Monday 00:00 = 0, Sunday 23:30 = 335, in the interviewer's zone.
+         if jsonb_typeof(data->'weekly') is distinct from 'array' or data->'slots'<>'[]'::jsonb
+            or not exists(select 1 from pg_catalog.pg_timezone_names where name=data->>'zone')
+            then raise exception 'Invalid weekly availability'; end if;
+         if jsonb_array_length(data->'weekly') not between 1 and 336 or exists(
+           select 1 from jsonb_array_elements(data->'weekly') s
+           where jsonb_typeof(s)<>'number' or s::text !~ '^[0-9]{1,3}$' or s::text::int>335
+         ) then raise exception 'Choose valid half-hour starts'; end if;
+         meeting:=meeting || jsonb_build_object('weekly',data->'weekly','zone',data->>'zone');
+       elsif jsonb_array_length(data->'slots') not between 1 and 500 or exists(select 1 from jsonb_array_elements_text(data->'slots') s where s is null or not isfinite(s::timestamptz) or s::timestamptz<=now()) then
+         raise exception 'Choose future times';
+       end if;
      else
        chosen:=(data->>'slot')::timestamptz;
-       if me is distinct from target or meeting is null or meeting ? 'chosen' or chosen is null or chosen<=now() or not ((meeting->'slots') ? (data->>'slot')) then raise exception 'Time unavailable'; end if;
+       if me is distinct from target or meeting is null or meeting ? 'chosen' or chosen is null
+          or not isfinite(chosen) or chosen<=now() then raise exception 'Time unavailable'; end if;
+       if meeting ? 'weekly' then
+         if not exists(select 1 from pg_catalog.pg_timezone_names where name=data->>'viewerZone')
+           then raise exception 'Invalid viewer time zone'; end if;
+         local_today:=(now() at time zone (data->>'viewerZone'))::date;
+         host_time:=chosen at time zone (meeting->>'zone');
+         if (chosen at time zone (data->>'viewerZone'))::date>=local_today+7
+            or extract(second from host_time)<>0 or extract(minute from host_time) not in (0,30)
+            or not ((meeting->'weekly') @> jsonb_build_array(
+              (extract(isodow from host_time)::int-1)*48+extract(hour from host_time)::int*2+extract(minute from host_time)::int/30
+            )) then raise exception 'Time unavailable'; end if;
+       elsif ((meeting->'slots') ? (data->>'slot')) is not true then
+         raise exception 'Time unavailable';
+       end if;
        ending:=chosen+make_interval(mins=>(meeting->>'duration')::int);
        perform pg_advisory_xact_lock(927345610);
        if exists(select 1 from biglittle.interview_bookings where (host in (me,item.owner) or guest in (me,item.owner)) and starts<ending and ends>chosen) then raise exception 'Time already booked. Choose another time.'; end if;
