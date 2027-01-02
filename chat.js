@@ -8,54 +8,71 @@ const chat=(()=>{
    if(label===day.format(new Date()))return clock.format(date)
    return includeTime?label+' · '+clock.format(date):label
  }
+ function category(id){
+   if(typeof id==='number')return 'Connections'
+   return id.startsWith('s')?'Study Groups':'Projects'
+ }
+ function title(c){
+   return c.name||people[c.id]?.name||'Member'
+ }
+ function picture(id){
+   return typeof id==='number'?avatar(id):'<span class="initials">'+icon(category(id))+'</span>'
+ }
+ function messageRequest(op,id,params){
+   return typeof id==='number'?supabase.chat(op,id,params):supabase.room(op,id,params)
+ }
  function close(){
    if(!session)return
    clearTimeout(session.timer)
    session=null
  }
  function open(peer){
-   const contacts=state.people.filter(p=>
-     state.messages[p.id]?.status==='Accepted'||state.incoming[p.id]?.status==='Accepted'
-   ).map(p=>({id:p.id,pinned:false}))
-   const current={contacts,thread:null,drafts:new Map()}
+   const contacts=state.people.filter(p=>isConnected(p.id)).map(p=>({id:p.id,pinned:false}))
+   const current={contacts,requested:peer,thread:null,drafts:new Map()}
    session=current
    $('#results').innerHTML=`
      <div class="chat-layout">
        <section class="chat-sidebar">
-         <h2>Connections <span id="chatCount" class="count"></span></h2>
-         <div class="search">${icon('search')}<input type="search" id="chatSearch" aria-label="Search connections" placeholder="Search connections"></div>
+         <h2>Messages <span id="chatCount" class="count"></span></h2>
+         <select id="chatFilter" aria-label="Filter messages"><option value="">All messages</option><option>Study Groups</option><option>Connections</option><option>Projects</option></select>
+         <div class="search">${icon('search')}<input type="search" id="chatSearch" aria-label="Search conversations" placeholder="Search conversations"></div>
          <small id="chatNotice" role="status"></small>
          <div id="contacts"></div>
        </section>
        <section id="conversation" aria-label="Conversation"></section>
      </div>`
    $('#chatSearch').oninput=()=>drawContacts(current)
-   select(current,peer)
+   $('#chatFilter').onchange=()=>{
+     current.requested=null
+     select(current,null)
+   }
+   select(current,null)
    poll(current)
  }
  function drawContacts(current){
    const term=$('#chatSearch').value.trim().toLowerCase()
-   const filtered=current.contacts.filter(c=>people[c.id]?.name.toLowerCase().includes(term))
-   $('#chatCount').textContent=current.contacts.length
+   const filter=$('#chatFilter').value
+   const filtered=current.contacts.filter(c=>(!filter||category(c.id)===filter)&&title(c).toLowerCase().includes(term))
+   $('#chatCount').textContent=filtered.length
    const groups=[true,false].map(pinned=>{
      const rows=filtered.filter(c=>c.pinned===pinned).map(c=>{
-       const name=escape(people[c.id].name)
+       const name=escape(title(c))
        const subtitle=c.last?(c.mine?'You sent a message':'Received a message'):'Start a conversation'
        return `<div class="contact ${current.thread?.id===c.id?'chosen':''}">
-         <button data-contact="${c.id}">${avatar(c.id)}
-           <span><strong>${name}</strong><small>${subtitle}</small></span>
+         <button data-contact="${c.id}">${picture(c.id)}
+           <span><strong>${name}</strong><small>${typeof c.id==='number'?subtitle:category(c.id)}</small></span>
            <small>${c.sent?timestamp(c.sent):''}</small>
          </button>
-         <button data-pin="${c.id}" ${current.ready?'':'disabled'} aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} ${name}" title="${pinned?'Unpin':'Pin'}">${icon('pin')}</button>
+         ${typeof c.id==='number'?`<button data-pin="${c.id}" ${current.ready?'':'disabled'} aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} ${name}" title="${pinned?'Unpin':'Pin'}">${icon('pin')}</button>`:''}
        </div>`
      }).join('')
      return rows?`<h3>${pinned?'Pinned':'Recent'}</h3>${rows}`:''
    }).join('')
    const list=$('#contacts')
-   list.innerHTML=groups||(term?'<p>No connections found.</p>':
-     '<p>Accepted connections appear here.</p><button class="outline" onclick="go(\'People\')">Find people</button>')
+   list.innerHTML=groups||(term?'<p>No conversations found.</p>':
+     '<p>Your connections and group chats appear here.</p><button class="outline" onclick="go(\'People\')">Find people</button>')
    for(const button of list.querySelectorAll('[data-contact]')){
-     button.onclick=()=>select(current,Number(button.dataset.contact))
+     button.onclick=()=>select(current,Number(button.dataset.contact)||button.dataset.contact)
    }
    for(const button of list.querySelectorAll('[data-pin]')){
      button.onclick=async()=>{
@@ -75,19 +92,25 @@ const chat=(()=>{
    if(current.loading){current.again=true;return}
    current.loading=true
    try{
-     const contacts=await supabase.chat('list')
+     const [direct,rooms]=await Promise.all([supabase.chat('list'),supabase.room('list').catch(()=>null)])
+     const contacts=[...direct,...(rooms||current.contacts.filter(c=>typeof c.id==='string'))]
+     contacts.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Date.parse(b.sent||0)-Date.parse(a.sent||0))
      if(session!==current)return
-     if(contacts.some(c=>!people[c.id])){
+     if(direct.some(c=>!people[c.id])){
        // A new account can connect while this directory is open.
        const snapshot=await supabase.load()
        if(session!==current||snapshot.viewer!==viewer)return
        for(const p of snapshot.people)if(!people[p.id])people[p.id]=p
      }
-     $('#chatNotice').textContent=''
+     $('#chatNotice').textContent=rooms?'':'Group messages unavailable. Retrying…'
      if(!current.ready||JSON.stringify(contacts)!==JSON.stringify(current.contacts)){
        current.ready=true
        current.contacts=contacts
        drawContacts(current)
+     }
+     if(current.requested!=null&&contacts.some(c=>c.id===current.requested)){
+       select(current,current.requested)
+       current.requested=null
      }
      const thread=current.thread
      if(thread){
@@ -98,7 +121,7 @@ const chat=(()=>{
    }catch(error){
      if(session===current){
        const pending=error.message.includes('biglittle_chat')
-       const notice=pending?'Chat setup is pending.':'Could not refresh connections. Retrying…'
+       const notice=pending?'Chat setup is pending.':'Could not refresh messages. Retrying…'
        $('#chatNotice').textContent=notice
        if(current.thread)$('#readStatus').textContent=notice
      }
@@ -118,14 +141,14 @@ const chat=(()=>{
    current.thread=null
    $('.chat-layout').classList.toggle('chat-open',id!=null)
    if(id==null){
-     panel.innerHTML=`<div class="chat-empty">${icon('Connections')}<h3>Select a connection</h3><p>Choose someone to start a private conversation.</p></div>`
+     panel.innerHTML=`<div class="chat-empty">${icon('Messages')}<h3>Select a conversation</h3><p>Choose a connection, study group, or project.</p></div>`
    }else{
      const thread={id,last:0}
      current.thread=thread
-     const name=escape(people[id].name)
+     const name=escape(title(current.contacts.find(c=>c.id===id)))
      panel.innerHTML=`<div class="chat-heading">
-         <button id="chatBack" aria-label="Back to connections">${icon('arrow')}</button>
-         <button id="chatProfile">${avatar(id)}<span>${name}</span></button>
+         <button id="chatBack" aria-label="Back to messages">${icon('arrow')}</button>
+         <button id="chatProfile">${picture(id)}<span>${name}</span></button>
          <small title="Messages use HTTPS and are encrypted in storage. The server decrypts them for participants.">${icon('lock')} Encrypted in storage</small>
        </div>
        <div id="history"><button id="older" hidden>Load older messages</button>
@@ -137,7 +160,15 @@ const chat=(()=>{
          <button class="primary" disabled>Send ${icon('arrow')}</button>
        </form><small id="sendStatus" role="status"></small>`
      $('#chatBack').onclick=()=>select(current,null)
-     $('#chatProfile').onclick=()=>openItem(id)
+     $('#chatProfile').onclick=async()=>{
+       if(typeof id==='number')return openItem(id)
+       const key=Number(id.slice(1))
+       if(id.startsWith('s'))return study.details(key)
+       try{
+         await refresh()
+         if(session===current&&current.thread===thread&&state.projects[key])viewProject(key)
+       }catch(error){alert(error.message)}
+     }
      $('#older').onclick=()=>loadMessages(current,thread,true)
      composer(current,thread)
      if(current.ready)loadMessages(current,thread)
@@ -152,15 +183,31 @@ const chat=(()=>{
    try{
      const initial=!thread.ready
      const cursor_id=older?thread.first:thread.last||null
-     const rows=await supabase.chat(initial||older?'history':'since',thread.id,{cursor_id})
+     const op=initial||older?'history':'since'
+     const rows=String(thread.id).startsWith('s')?await messageRequest(op,thread.id,{cursor_id}):
+       await meetings.history(op,thread.id,cursor_id)
      if(session!==current||current.thread!==thread)return
      const stick=initial||history.scrollHeight-history.scrollTop-history.clientHeight<70
      const height=history.scrollHeight
-     const html=rows.map(m=>`<div class="chat-line ${m.mine?'outbound':''}">
+     const html=rows.map(m=>`<div data-message="${m.id}" class="chat-line ${m.mine?'outbound':''}">
+       ${m.sender&&!m.mine?'<strong>'+escape(m.sender)+'</strong>':''}
        <div>${escape(m.text)}</div>
        <time datetime="${escape(m.sent)}">${escape(timestamp(m.sent,true))}</time>
      </div>`).join('')
      list.insertAdjacentHTML(older?'afterbegin':'beforeend',html)
+     for(const row of rows){
+       if(!row.meeting)continue
+       const previous=list.querySelector(`[data-meeting="${row.meeting.id}"]`)
+       if(previous){
+         previous.querySelector('.meeting-card').remove()
+         previous.querySelector('div').hidden=false
+         delete previous.dataset.meeting
+       }
+       const line=list.querySelector(`[data-message="${row.id}"]`)
+       line.dataset.meeting=row.meeting.id
+       line.querySelector('div').hidden=true
+       line.querySelector('time').before(meetings.card(row.meeting,thread.id))
+     }
      if(initial||older){
        thread.first=rows[0]?.id
        $('#older').hidden=rows.length<50
@@ -214,7 +261,7 @@ const chat=(()=>{
      update()
      try{
        draft.nonce??=crypto.randomUUID()
-       await supabase.chat('send',thread.id,{body:draft.text.trim(),request_id:draft.nonce})
+       await messageRequest('send',thread.id,{body:draft.text.trim(),request_id:draft.nonce})
        draft.text=''
        draft.nonce=null
        thread.sent=true
@@ -230,5 +277,5 @@ const chat=(()=>{
      }
    }
  }
- return {open,close}
+ return {open,close,refresh:()=>{if(session)poll(session)}}
 })()

@@ -323,7 +323,7 @@ function setupCourseFilters(){
  close()
  courseFilter.value=selectedCourse=''
  courseFilter.classList.remove('active')
- courseFilter.parentElement.hidden=page==='Projects'||page==='Connections'
+ courseFilter.parentElement.hidden=page==='Projects'||page==='Messages'||page==='Study Groups'
  sectionFilter.hidden=true
  sectionFilter.replaceChildren()
  if(courseFilter.parentElement.hidden)return

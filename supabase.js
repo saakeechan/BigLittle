@@ -1,9 +1,9 @@
 const {supabase,viewResume}=(()=>{
  const url='https://hkulrhdssjagadrvsxxk.supabase.co'
  const key='sb_publishable_GKVsvHnV6FilQCnCcN7Iyw_3hDvxDjQ'
- let token,expires
+ let token,expires,weeklyMask
 
- async function request(path,body,signal){
+ async function request(path,body,signal,method=body===undefined?'GET':'POST'){
    if(token&&Date.now()>=expires){
      token=null
      signOut()
@@ -12,7 +12,7 @@ const {supabase,viewResume}=(()=>{
    const headers={apikey:key,'Content-Type':'application/json'}
    if(token)headers.Authorization='Bearer '+token
    const response=await fetch(url+path,{
-     method:body===undefined?'GET':'POST',headers,body:JSON.stringify(body),cache:'no-store',signal
+     method,headers,body:JSON.stringify(body),cache:'no-store',signal
    })
    if(response.status===204)return
    const result=await response.json()
@@ -68,6 +68,17 @@ const {supabase,viewResume}=(()=>{
 
  const provider='linkedin_oidc'
  const supabase={
+   get weeklyAvailability(){
+     if(!/^[01]{336}$/.test(weeklyMask))return []
+     return Array.from(weeklyMask,(_,slot)=>slot).filter(slot=>weeklyMask[slot]==='1')
+   },
+   async saveAvailability(selected){
+     const account=token
+     const mask=Array.from({length:336},(_,slot)=>selected.has(slot)?'1':'0').join('')
+     const user=await request('/auth/v1/user',{data:{weeklyAvailability:mask}},AbortSignal.timeout(15000),'PUT')
+     if(account!==token||user.user_metadata?.weeklyAvailability!==mask)throw Error('Could not verify availability. Please try again.')
+     weeklyMask=mask
+   },
    async linkedInIdentity(){
      const user=await request('/auth/v1/user')
      return user.identities?.find(identity=>identity.provider===provider)
@@ -87,6 +98,7 @@ const {supabase,viewResume}=(()=>{
      const path=register?'signup':'token?grant_type=password'
      const result=await request('/auth/v1/'+path,credentials)
      token=result.access_token
+     weeklyMask=result.user?.user_metadata?.weeklyAvailability
      if(!register&&!token)throw new Error('Sign-in failed. Try again.')
      expires=Date.now()+result.expires_in*1000
      return Boolean(token)
@@ -94,9 +106,13 @@ const {supabase,viewResume}=(()=>{
    async logout(){
      const pending=token&&Date.now()<expires&&request('/auth/v1/logout?scope=local',{})
      token=null
+     weeklyMask=null
      await pending
    },
    load:()=>request('/rest/v1/rpc/biglittle_load',{}),
+   meeting:(op,data)=>request('/rest/v1/rpc/biglittle_meeting',{op,data},AbortSignal.timeout(15000)),
+   study:(op,data={})=>request('/rest/v1/rpc/biglittle_study',{op,data},AbortSignal.timeout(15000)),
+   room:(op,room_id,params={})=>request('/rest/v1/rpc/biglittle_room',{op,room_id,...params},AbortSignal.timeout(15000)),
    chat:(op,peer_id,params={})=>request('/rest/v1/rpc/biglittle_chat',{op,peer_id,...params},AbortSignal.timeout(15000)),
    inboxCount:()=>request('/rest/v1/rpc/biglittle_inbox_count',{}),
    signals:()=>request('/rest/v1/rpc/biglittle_match_signals',{},AbortSignal.timeout(4000)),
@@ -147,9 +163,15 @@ async function updateMatches(snapshot,attempt=0){
 
 async function refresh(){
  const snapshot=await supabase.load()
+ if(snapshot.viewer!=null&&snapshot.people.some(p=>p.showStudyGroups==='true')){
+   snapshot.studyGroups=await supabase.study('list').catch(()=>state?.viewer===snapshot.viewer?state.studyGroups:[])
+ }
  clearTimeout(matchTimer)
  clearTimeout(projectTimer)
  snapshot.projects??={}
+ for(const profile of snapshot.people){
+   if(/^master['’]s\s*·\s*thesis$/i.test(profile.stage))profile.stage='Master’s'
+ }
  populateDemoCourses(snapshot)
  // Bookmarks and messages refresh the directory too. Keep its existing order
  // when the profile data and completed embeddings are still current.

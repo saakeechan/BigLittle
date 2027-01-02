@@ -1,3 +1,29 @@
+-- Re-run this file to enable waitlists. Existing roles default to zero waitlist spots.
+begin;
+create or replace function biglittle.fill_open_spots(apps jsonb, seats int, wait_limit int)
+returns jsonb language plpgsql immutable set search_path='' as $$
+declare
+  vacancies int;
+  queued int;
+  next_index int;
+begin
+  select seats - count(*) filter (where a->>'status'='Accepted'),
+         count(*) filter (where a->>'status'='Waitlisted')
+    into vacancies, queued from jsonb_array_elements(apps) a;
+  if vacancies < 0 then raise exception 'Too few team spots'; end if;
+  if queued > vacancies + wait_limit then raise exception 'Too few waitlist spots'; end if;
+  if vacancies=0 or queued=0 then return apps; end if;
+  for next_index in
+    select ordinality-1 from jsonb_array_elements(apps) with ordinality a
+    where a.value->>'status'='Waitlisted'
+    order by (a.value->>'waitOrder')::bigint limit vacancies
+  loop
+    apps := jsonb_set(apps,array[next_index::text,'status'],'"Accepted"');
+  end loop;
+  return apps;
+end
+$$;
+
 CREATE OR REPLACE FUNCTION public.biglittle_write(action text, data jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -29,6 +55,10 @@ declare
  posted date;
  expiry date;
  previous_expiry date;
+ wait_limit int;
+ seats int;
+ occupied int;
+ queued int;
 begin
  if auth.uid() is null then raise exception 'Sign in required'; end if;
  select id into me from public.people where user_id=auth.uid() for update;
@@ -82,8 +112,12 @@ begin
        if coalesce(trim(role_data->>'title'),'')='' or coalesce((role_data->>'capacity')::int,0) not between 1 and 999
           or (role_data->>'capacity')::int < coalesce((previous->>'filled')::int,0) + (select count(*) from jsonb_array_elements(previous->'applications') a where a.value->>'status'='Accepted')
           then raise exception 'Invalid role'; end if;
+       wait_limit := coalesce((role_data->>'waitlist')::int,(previous->>'waitlist')::int,0);
+       if wait_limit not between 0 and 999 then raise exception 'Invalid waitlist size'; end if;
+       seats := (role_data->>'capacity')::int - coalesce((previous->>'filled')::int,0);
+       applications := biglittle.fill_open_spots(coalesce(previous->'applications','[]'),seats,wait_limit);
        openings := openings || jsonb_build_object('title',role_data->>'title','experience',role_data->>'experience','capacity',(role_data->>'capacity')::int,
-          'filled',coalesce(previous->'filled','0'),'applications',coalesce(previous->'applications','[]'));
+          'filled',coalesce(previous->'filled','0'),'waitlist',wait_limit,'applications',applications);
      end loop;
      if exists(select 1 from jsonb_array_elements(item.pitch->'openings') with ordinality o where
        (o.ordinality-1)<>all(array_remove(used,null)) and ((o.value->>'filled')::int>0 or jsonb_array_length(o.value->'applications')>0))
@@ -116,10 +150,14 @@ begin
    role_data := item.pitch->'openings'->idx;
    if role_data is null or idx<0 then raise exception 'Unknown role'; end if;
    applications := role_data->'applications';
-   if action='apply' or (action='decide' and data->>'status'='Accepted') then
-     if (role_data->>'filled')::int + (select count(*) from jsonb_array_elements(applications) a where a.value->>'status'='Accepted') >= (role_data->>'capacity')::int then raise exception 'Role full'; end if;
-   end if;
+   seats := (role_data->>'capacity')::int - coalesce((role_data->>'filled')::int,0);
+   wait_limit := coalesce((role_data->>'waitlist')::int,0);
+   select count(*) filter (where a->>'status'='Accepted'),
+          count(*) filter (where a->>'status'='Waitlisted')
+     into occupied,queued from jsonb_array_elements(applications) a;
    if action='apply' then
+     if occupied>=seats and queued>=wait_limit then raise exception 'Role and waitlist full'; end if;
+     if occupied>=seats and (data->>'waitlist') is distinct from 'true' then raise exception 'Apply for the waitlist'; end if;
      if item.owner=me or coalesce(trim(data->>'message'),'')='' or exists(select 1 from jsonb_array_elements(applications) a where (a.value->>'member')::int=me) then raise exception 'Invalid application'; end if;
      if (select count(*) from regexp_matches(data->>'message','\S+','g')) not between 1 and 200 then raise exception 'Use 1 to 200 words'; end if;
      if data->>'resume' is not null then
@@ -128,7 +166,7 @@ begin
        if substring(bytes from 1 for 5)<>convert_to('%PDF-','UTF8') or length(bytes)>5242880 then raise exception 'Use a PDF up to 5 MB'; end if;
        insert into biglittle.application_files(owner_id,applicant,pdf) values(item.owner,me,bytes) returning id into file_id;
      end if;
-     applications := applications || jsonb_build_object('resume',file_id,'member',me,'status','Pending','message',data->>'message');
+     applications := applications || jsonb_build_object('resume',file_id,'member',me,'status','Pending','message',data->>'message','waitlistRequest',occupied>=seats);
    elsif action in ('invite','book') then
      select ordinality-1 into position from jsonb_array_elements(applications) with ordinality a
        where (a.value->>'member')::int=target and a.value->>'status'='Pending';
@@ -181,10 +219,25 @@ begin
      end if;
      applications:=jsonb_set(applications,array[position::text,'interview'],meeting);
    elsif action='decide' then
-     if item.owner<>me or coalesce(data->>'status','') not in ('Accepted','Declined') then raise exception 'Invalid decision'; end if;
+     if item.owner<>me or coalesce(data->>'status','') not in ('Accepted','Waitlisted','Declined') then raise exception 'Invalid decision'; end if;
      select ordinality-1 into position from jsonb_array_elements(applications) with ordinality a where (a.value->>'member')::int=target and a.value->>'status'='Pending';
      if not found then raise exception 'Application changed'; end if;
+     if data->>'status'='Accepted' and occupied>=seats then raise exception 'Team full'; end if;
+     if data->>'status'='Waitlisted' then
+       if occupied<seats or queued>=wait_limit then raise exception 'Waitlist unavailable'; end if;
+       -- The locked project version increases with every decision, even for simultaneous requests.
+       applications := jsonb_set(applications,array[position::text,'waitOrder'],to_jsonb(item.version));
+     end if;
      applications := jsonb_set(applications,array[position::text,'status'],data->'status');
+   elsif action in ('removeMember','leaveRole') then
+     if action='removeMember' and item.owner<>me then raise exception 'Owner required'; end if;
+     if action='leaveRole' then target:=me; end if;
+     select ordinality-1 into position from jsonb_array_elements(applications) with ordinality a
+       where (a.value->>'member')::int=target and a.value->>'status' in ('Accepted','Waitlisted');
+     if not found then raise exception 'Membership changed'; end if;
+     applications := jsonb_set(applications,array[position::text,'status'],
+       to_jsonb(case when action='leaveRole' then 'Left' else 'Removed' end));
+     applications := biglittle.fill_open_spots(applications,seats,wait_limit);
    else raise exception 'Unknown action';
    end if;
    update biglittle.projects set pitch=jsonb_set(pitch,array['openings',idx::text,'applications'],applications),version=version+1 where id=pid;
@@ -193,3 +246,4 @@ begin
 end
 $function$
 ;
+commit;

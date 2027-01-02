@@ -60,6 +60,11 @@ h1 span{color:#ff6726}
 select,.outline{font-size:14px;font-weight:600;height:47px}
 select{padding-right:30px}
 h2{margin:0;font-size:25px;letter-spacing:-.85px}
+.people-switch{display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap}
+.people-switch button{font-size:clamp(16px,4.6vw,23px);font-weight:650;letter-spacing:-.5px;padding:8px 0;border-bottom:3px solid transparent;color:#646561}
+.people-switch button[aria-pressed=true],.people-switch button:hover{border-color:#ff6726;color:#22231f}
+.people-switch .count{margin-left:0}
+@media(max-width:480px){.people-switch{column-gap:16px}.people-switch button{gap:5px;font-size:clamp(14px,4.3vw,18px)}.people-switch .count{padding:3px 6px}}
 .count{display:inline-block;font-size:14px;letter-spacing:0;background:#edece8;padding:3px 9px;border-radius:9px;vertical-align:middle;margin-left:5px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:18px 0 44px}
 .more-results{display:flex;margin:-16px auto 36px}
@@ -81,12 +86,11 @@ small{font-size:13px;color:#72746f}
 .badge{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border-radius:7px;padding:5px 9px;margin-top:20px;font-size:12px;font-weight:700;background:#e1f5ed;color:#137552}
 .badge svg{width:15px;height:15px}
 .b1{background:#fff0de;color:#af5018}.b2{background:#eeebff;color:#6550af}
+.b3{background:#e3f1ff;color:#24598a}
 p{line-height:1.52;color:#52544f;margin:13px 0 18px}
 article p{font-size:14.5px;flex:1}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:19px}
 .tags span{background:#f4f4f1;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:550;color:#52534f}
-.view{border-top:1px solid #eeede9;padding-top:16px;justify-content:space-between;font-size:14px}
-.view svg{color:#f16423}
 dialog{width:min(585px,94%);max-height:90dvh;border:none;border-radius:20px;padding:28px;color:inherit}
 dialog::backdrop{background:#221d1866;backdrop-filter:blur(3px)}
 .close{float:right;padding:4px}
@@ -97,6 +101,7 @@ dialog::backdrop{background:#221d1866;backdrop-filter:blur(3px)}
 [data-profile-tags] .tags,.suggestions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 [data-profile-tags] button{padding:6px 10px;border-radius:16px;font-size:14px;background:#eeebff;color:#574299;overflow-wrap:anywhere}
 [data-profile-tags] .suggestions button{background:white;border:1px solid #deded9}
+@media(pointer:coarse){[data-profile-tags] .suggestions button{min-height:44px;touch-action:manipulation}}
 label{display:grid;gap:5px;font-weight:650;font-size:14px;margin:15px 0}
 label>*{font-weight:400;width:100%}
 .linkedin-control{margin:15px 0}
@@ -113,13 +118,18 @@ textarea[name=bio]:invalid + small{color:#a63d10}
 .detail b{display:block;font-size:13px;color:#73726b;margin-bottom:4px}
 article,dialog{overflow-wrap:anywhere}
 .project{margin-top:19px;font-size:20px}
+.project-card{display:flex;flex-direction:column;min-width:0}
+.project-card article{flex:1}
+.project-card .project-fit{align-self:flex-start;display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;padding:7px 12px;background:#e4f4ef;color:#185f53;border-radius:12px 12px 0 0;font-size:13px;overflow-wrap:anywhere}
+.project-card .project-fit .compatibility{padding:0}
+.project-card .project-fit+article{border-top-left-radius:0}
+.project-card article:hover{transform:none}
+.project button,.identity h3 button{display:block;text-align:left;font-weight:inherit;letter-spacing:inherit;overflow-wrap:anywhere;min-width:0}
 .badges,.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
 .badges .badge{margin:0}
 .project-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
-.project-tools button:last-child{margin-left:auto}
-.project-tools img{width:32px;height:32px}
 .initials{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#dcebe6;color:#235e50;font-weight:750;flex:none}
-#me .initials,.project-tools .initials{width:37px;height:37px;font-size:13px}
+#me .initials{width:37px;height:37px;font-size:13px}
 .tag-choices{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 22px}
 .tag-choices button,.tag-choices label{padding:8px 14px;font-size:14px;border:1px solid #deded9;border-radius:20px;background:white;margin:0}
 .tag-choices button[aria-pressed=true],.tag-choices label:has(:checked){background:#eeebff;border-color:#b6a9eb;color:#574299}
@@ -128,8 +138,11 @@ fieldset .tag-choices label{gap:6px}
 .tag-choices input{accent-color:#6550af}
 .opening{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 .opening span{background:#e1f5ed;color:#137552;padding:4px 8px;border-radius:7px;white-space:nowrap;font-weight:650;font-size:12px}
+.opening>div{display:grid;justify-items:end;gap:5px;flex:none}
+.opening small{font-size:12px}
+.membership-exit{color:#a63d10;padding:8px 0}
 article .opening{margin-bottom:10px}
-article .opening:last-of-type{margin-bottom:20px}
+article .opening:last-of-type{margin-bottom:0}
 .opening-detail{background:#fafaf8;border:1px solid #e7e5df;border-radius:12px;padding:16px;margin:15px 0}
 .opening-detail h3{margin-bottom:12px}
 #openings label:first-child{margin-top:0}
@@ -149,7 +162,13 @@ fieldset input{width:17px;height:17px;accent-color:#df5316;margin:0}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.search{flex-basis:100%}nav{gap:18px}}
 @media(max-width:710px){header .wrap{flex-wrap:wrap;height:auto;padding-top:13px}nav{order:3;width:100%;justify-content:space-around;height:45px;font-size:14px}.hero{margin:18px 0;padding:24px 18px 100px}.hero p{max-width:none;font-size:14px}canvas{height:145px;top:auto;bottom:-36px;right:0;opacity:1}.tools{gap:7px}.tools select{flex:1;padding:7px;font-size:13px}.grid{gap:12px}article{padding:16px}.identity{gap:8px}img{width:44px;height:44px}.eyebrow{font-size:10px}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.hero h1{font-size:34px}.tools .outline{width:100%}article{padding:20px}img{width:53px;height:53px}dialog{padding:20px}}
-</style><link rel="stylesheet" href="welcome.css?v=chat-1"><link rel="stylesheet" href="interviews.css?v=availability-3"><link rel="stylesheet" href="chat.css?v=1"></head>
+.calendar-menu{margin:14px 0;padding:12px 14px;border:1px solid #dedfd9;border-radius:12px;background:white;font-size:14px}
+.calendar-menu summary{color:#a63d10;font-weight:600;cursor:pointer}
+.calendar-menu strong{display:block;margin-top:16px}
+.calendar-options{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.calendar-options button{padding:10px 12px;background:#f4f5f1;border-radius:8px;font-size:13px}
+.calendar-options button:hover{background:#e2f1eb;color:#22574c}
+.calendar-menu small{color:#65655e;line-height:1.5}</style><link rel="stylesheet" href="welcome.css?v=purposes-1"><link rel="stylesheet" href="interviews.css?v=weekly-1"><link rel="stylesheet" href="chat.css?v=meetings-1"><link rel="stylesheet" href="study.css?v=reports-1"></head>
 <body class="welcome">
 <header><div class="wrap"><button class="logo" onclick="go('People')"><svg viewBox="0 0 36 36" fill="#ff6726"><circle cx="12" cy="9" r="6"/><circle cx="27" cy="15" r="4.5"/><path d="M1 30v-4a11 11 0 0122 0v4zM25 30v-5l-1-3q11-3 11 8z"/></svg>BigLittle</button><nav></nav><div class="row"><button id="inbox" aria-label="Connection requests" onclick="syncDirectory()"></button><button id="me" aria-label="My profile" onclick="openItem(viewer)"></button></div></div></header>
 <main class="wrap">
@@ -161,4 +180,4 @@ fieldset input{width:17px;height:17px;accent-color:#df5316;margin:0}
 </div>
 <select id="sectionFilter" aria-label="Course section" hidden></select></div>
 <div id="entry"></div><div id="results"></div></main><dialog></dialog>
-<script src="members.js?v=spring-27"></script><script src="drawing.js"></script><script src="interviews.js?v=availability-3"></script><script src="projects.js?v=chat-1"></script><script src="matching.js?v=role-fit-2"></script><script src="supabase.js?v=chat-1"></script><script src="courses.js?v=spring-27"></script><script src="app.js?v=spring-27"></script><script src="chat.js?v=1"></script><script src="welcome.js?v=spring-27"></script></body></html>
+<script src="members.js?v=stage-2"></script><script src="drawing.js"></script><script src="calendar.js?v=2"></script><script src="interviews.js?v=weekly-1"></script><script src="projects.js?v=applications-1"></script><script src="matching.js?v=waitlist-1"></script><script src="supabase.js?v=weekly-1"></script><script src="courses.js?v=groups-1"></script><script src="app.js?v=weekly-1"></script><script src="meetings.js?v=1"></script><script src="chat.js?v=meetings-1"></script><script src="study.js?v=weekly-1"></script><script src="welcome.js?v=visibility-1"></script></body></html>

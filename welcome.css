@@ -29,11 +29,13 @@ body:not(.welcome) .tools{margin-top:26px}
 .setup .actions{justify-content:flex-end;margin-top:28px}
 .setup .actions button:first-child{margin-right:auto}
 .setup .actions button:only-child{margin-right:0}
-.goal-list{border:0;margin:0;padding:0}
-.goal-list label{padding:16px;border:1px solid #deded9;border-radius:12px;margin:10px 0}
-.goal-list label:has(:checked){background:#fff3e9;border-color:#ee854f}
+.goal-list{border:0;margin:0;padding:0;min-width:0}
+.goal-list .purpose{display:flex;align-items:center;border:1px solid #deded9;border-radius:12px;margin:10px 0}
+.goal-list .purpose:has(:checked){background:#fff3e9;border-color:#ee854f}
+.goal-list label{padding:14px;flex:1;margin:0;min-width:0}
 .goal-list label span{display:grid;gap:3px;font-weight:650;font-size:16px}
 .goal-list input{flex:none}
+#entry .purpose select,.purpose select{width:54px;height:38px;margin-right:12px;padding:6px 8px;border-color:#ee854f;color:#a63d10}
 .setup fieldset input{flex:none}
 @media(max-width:900px){
  .welcome:not(.setup) main{display:block;min-height:0;padding:24px 0 48px}
@@ -70,11 +72,11 @@ body:not(.welcome) .tools{margin-top:26px}
 
 @media(min-width:901px){.people-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .people-grid article{min-width:0;overflow-wrap:anywhere}
-.people-grid article p{flex:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.people-grid .view{margin-top:auto}
+.people-grid article p{flex:none}
+.people-grid .summary-group:last-child{margin-bottom:0}
 .summary-group{margin-bottom:16px;font-size:14px}
 .summary-group b{display:block;font-size:13px;color:#686962;margin-bottom:6px}
-.summary-group p,.summary-group .tags{margin:0}
+.summary-group .tags{margin:0}
 .posted{color:#a63d10;text-align:left;padding:3px 0;font-size:14px;white-space:normal}
 .posted svg{width:16px;flex:none}
 .course-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;padding:12px;border-radius:12px;background:#f6f6f3}

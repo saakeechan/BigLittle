@@ -1,17 +1,16 @@
 const entry=$('#entry')
-const goals=[
- {name:'Be a mentor',role:'Offering mentorship',hint:'Guide someone through a course or a technical challenge.'},
- {name:'Find a mentor',role:'Seeking mentorship',hint:'Get advice on your next step or a design review.'},
- {name:'Collaborate on research',role:'Collaborate',hint:'Join a research team or contribute to a thesis.'},
- {name:'Join or start a project',role:'Collaborate',hint:'Find a team or recruit people for your own build.'}
-]
+const purposeHints={
+ 'Offering mentorship':'Guide someone through a course or a technical challenge.',
+ 'Seeking mentorship':'Get advice on your next step or a design review.',
+ Collaborate:'Find teammates to build or work on a project together.',
+ Network:'Meet people who share your interests and expand your circle.'
+}
 const steps=[
  ['What brings you here?',['goal']],
  ['Introduce yourself',['name','major','stage','bio']],
  ['Your fields and skills',['interests','skills','current','team']],
- ['How would you like to connect?',['need']],
  ['Beyond the classroom',['hobbies','goals']],
- ['Share your links',Object.keys(profileLinks)]
+ ['Links and profile visibility',[...Object.keys(profileLinks),'visibility']]
 ]
 let draft
 
@@ -23,6 +22,7 @@ function startSession(){
 }
 function signOut(){
  chat.close()
+ study.close()
  directory=null
  document.body.classList.remove('connections')
  clearTimeout(matchTimer)
@@ -83,22 +83,41 @@ function login(register=false,email=''){
  }
 }
 
-function selectedGoals(profile){
- const selected=(profile.goal||'').split('|')
- // Older profiles have one goal and may have additional community activities.
- for(const role of profile.roles||[]){
-   if(!goals.some(g=>g.role===role&&selected.includes(g.name))){
-     const goal=goals.find(g=>g.role===role)
-     if(goal)selected.push(goal.name)
-   }
- }
- return selected
-}
 function goalControl(profile){
- const selected=selectedGoals(profile)
- const choices=goals.map(goal=>`<label><input type="checkbox" name="goal" value="${goal.name}" ${selected.includes(goal.name)?'checked':''}>
- <span>${goal.name}<small>${goal.hint}</small></span></label>`).join('')
- return `<fieldset class="goal-list"><legend>Community activity</legend>${choices}</fieldset>`
+ const selected=orderedPurposes(profile)
+ const choices=roles.map(role=>`<div class="purpose">
+ <label><input type="checkbox" name="goal" value="${role}" ${selected.includes(role)?'checked':''}>
+ <span>${role}<small>${purposeHints[role]}</small></span></label>
+ <select aria-label="Priority for ${role}" hidden></select></div>`).join('')
+ return `<fieldset class="goal-list"><legend>${fields.goal}</legend>
+ <small>Choose in priority order, starting with your top choice. Use the numbers to change the order.</small>${choices}</fieldset>`
+}
+function setupPurposes(form,profile){
+ const list=form.querySelector('.goal-list')
+ if(!list)return
+ const selected=orderedPurposes(profile)
+ const inputs=list.querySelectorAll('input')
+ function update(){
+   inputs.forEach(input=>{
+     const rank=input.closest('.purpose').querySelector('select')
+     rank.hidden=!input.checked
+     if(rank.hidden)return
+     rank.innerHTML=selected.map((role,i)=>`<option value="${i}" ${role===input.value?'selected':''}>${i+1}</option>`).join('')
+   })
+ }
+ list.onchange=event=>{
+   const row=event.target.closest('.purpose')
+   const input=row.querySelector('input')
+   const previous=selected.indexOf(input.value)
+   if(previous!==-1)selected.splice(previous,1)
+   if(input.checked){
+     const next=event.target===input?selected.length:Number(event.target.value)
+     selected.splice(next,0,input.value)
+   }
+   update()
+ }
+ list.readPurposes=()=>selected.slice()
+ update()
 }
 function setupStep(index){
  document.body.classList.add('setup')
@@ -108,7 +127,7 @@ function setupStep(index){
  entry.innerHTML=`<div class="progress">Step ${index+1} of ${steps.length}
  <button id="finish">Skip to People ${icon('arrow')}</button></div>
  <div class="steps">${steps.map((_,i)=>`<span class="${i<=index?'done':''}"></span>`).join('')}</div>
- <form><h2>${heading}</h2><p>${index===0?'Select all the ways you’d like to connect.':index<=2?'Your major, interests, skills and introduction help us find your best matches.':'Everything here is optional. You can update it later in Edit profile.'}</p>
+ <form><h2>${heading}</h2><p>${index===0?'Your priorities help us suggest people to connect with.':index<=2?'Your major, interests, skills and introduction help us find your best matches.':'Everything here is optional. You can update it later in Edit profile.'}</p>
  ${controls}<div class="actions">
  <button type="button" id="back">Back</button>
  ${last?'':'<button type="button" id="skip">Skip for now</button>'}
@@ -120,6 +139,7 @@ function setupStep(index){
    Object.assign(draft,values)
    return true
  }
+ setupPurposes(form,draft)
  setupBio(form)
  setupProfileTags(form)
  setupCoursework(form,draft)

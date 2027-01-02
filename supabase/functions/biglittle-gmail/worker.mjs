@@ -15,7 +15,7 @@ function message(from, recipient, body) {
   const mime = [
     'From: BigLittle <' + from + '>',
     'To: ' + recipient,
-    'Subject: BigLittle interview scheduled',
+    body.startsWith('Meeting scheduled') ? 'Subject: BigLittle meeting scheduled' : 'Subject: BigLittle interview scheduled',
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',

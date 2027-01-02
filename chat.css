@@ -34,10 +34,20 @@
 #older{margin:0 auto 14px;color:#a63d10;font-size:13px}
 #older:not([hidden]){display:block}
 .chat-line{width:fit-content;max-width:80%;margin-bottom:14px}
-.chat-line div{padding:10px 14px;border-radius:15px 15px 15px 3px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f2ee;line-height:1.5}
+.chat-line>div{padding:10px 14px;border-radius:15px 15px 15px 3px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f2ee;line-height:1.5}
 .chat-line time{display:block;margin:4px 3px 0;font-size:11px;color:#71716d}
 .outbound{margin-left:auto}
-.outbound div{background:#245e51;color:white;border-radius:15px 15px 3px 15px}
+.outbound>div{background:#245e51;color:white;border-radius:15px 15px 3px 15px}
+.contact-actions{display:flex;flex:none;align-self:flex-start;margin-left:auto;gap:2px}
+.contact-actions button{min-width:32px;min-height:34px;color:#52665f;border-radius:8px}
+.contact-actions button:hover{color:#a63d10;background:#fff3e9}
+.chat-line[data-meeting]{max-width:min(100%,400px)}
+.meeting-card{background:#fff;border:1px solid #d7e3de;border-radius:15px;padding:16px;overflow-wrap:anywhere}
+.meeting-card h3,.meeting-card footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.meeting-card h3{font-size:16px;color:#245e51}
+.meeting-card p{margin:6px 0;font-size:14px;line-height:1.45}
+.meeting-card footer{margin-top:14px;gap:16px}
+.meeting-card .calendar-menu{margin-bottom:0}
 .outbound time{text-align:right}
 #composer{margin:12px 20px 20px;border:1px solid #deded9;border-radius:14px;padding:10px;align-items:flex-end}
 #composer:focus-within{border-color:#df733e}

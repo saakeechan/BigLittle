@@ -36,7 +36,7 @@ Deno.serve(async request => {
     const stored = await rpc('biglittle_embedding_save', {
       ticket,
       focus_vector: await embed(input.focus),
-      need_vector: await embed(input.need),
+      need_vector: null, // Preserve the existing RPC signature for queued jobs.
       skills_vector: await embed(input.skills),
     })
     return Response.json({ stored })

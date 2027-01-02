@@ -1,6 +1,8 @@
 const $=selector=>document.querySelector(selector)
 const icons={
- Connections:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 9h10 M7 13h6',
+ meeting:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M7 3v4m10-4v4M3 10h18M9 15h6m-3-3v6',
+ 'Study Groups':'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+ Messages:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 9h10 M7 13h6',
  pin:'M8 3h8l-1 8 4 4H5l4-4z M12 15v7',
  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
  People:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q5 1 4 7',
@@ -11,6 +13,7 @@ const icons={
  arrow:'M4 12h16m-6-6 6 6-6 6',close:'M6 6l12 12M6 18L18 6',
  mentor:'M2 9l10-5 10 5-10 5zM6 11v6q6 4 12 0v-6M22 9v7',
  learn:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+ network:'M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M10.5 8l-4 7m7-7 4 7M8 18h8',
  gear:'M10 2h4l.6 3 2 .9 2.6-1.4 2.2 3.4-2.1 2 .2 2.8 2.5 1.6-1.8 3.7-3-.7-2.1 1.5-.3 3.2H10l-.7-3-2.1-1.3-2.8.8-2.1-3.6 2.3-2-.1-2.5-2.3-2L4.4 5l2.8 1 2.2-1z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0'
 }
 function icon(key){
@@ -59,28 +62,36 @@ document.addEventListener('click',event=>{
 function selectedValues(panel){
  return Array.from(panel.querySelectorAll('input:checked'),box=>box.value)
 }
+let connectionsOnly=false
 function go(next,peer=null){
+ connectionsOnly=next==='People'&&peer==='connections'
  chat.close()
+ study.close()
  directory=null
  window.scrollTo(0,0)
- document.body.classList.toggle('connections',next==='Connections')
+ document.body.classList.toggle('connections',next==='Messages'||next==='Study Groups')
  $('#me').innerHTML=avatar(viewer)+icon('down')
  page=next
  selectedTags=[]
  recommendedOnly=false
  query.value=''
- query.placeholder=page==='Projects'?'Search projects, roles, or skills':'Search names, interests, skills, or courses'
+ query.placeholder=page==='Projects'?'Search projects, roles, or skills':'Search names, bios, interests, skills, or courses'
  const choices=new Map(majors.map(name=>[matchmaking.major(name),name]))
  for(const p of state.people){
    if(p.major?.trim()&&!choices.has(matchmaking.major(p.major)))choices.set(matchmaking.major(p.major),p.major.trim())
  }
  picker(pickers[0],'Major',[...choices.values()].sort())
  picker(pickers[1],'Academic level',stages)
- picker(pickers[2],'Community activity',roles)
+ pickers[2].hidden=page==='Projects'
+ picker(pickers[2],'Purpose',roles)
  setupCourseFilters()
- $('nav').innerHTML=['People','Projects','Connections','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
- if(page==='Connections')chat.open(peer)
+ $('nav').innerHTML=['People','Projects','Study Groups','Messages','Saved'].map(x=>`<button class="${page===x?'active':''}" onclick="go('${x}')">${icon(x)}${x}</button>`).join('')
+ if(page==='Messages')chat.open(peer)
+ else if(page==='Study Groups')study.open()
  else render()
+}
+function isConnected(id){
+ return state.messages[id]?.status==='Accepted'||state.incoming[id]?.status==='Accepted'
 }
 function rankedPeople(){
  return state.people.filter(p=>p.id!==viewer).sort((a,b)=>
@@ -88,19 +99,20 @@ function rankedPeople(){
 }
 function matchPrompt(){
  if(state.matches.size)return ''
- return '<div class="match-prompt">Add your major and interests to see compatibility scores. <button onclick="edit()">Edit profile</button></div>'
+ return '<div class="match-prompt">Rank your purposes or add your major and interests to see compatibility scores. <button onclick="edit()">Edit profile</button></div>'
 }
 function identity(i,button='',showMatch=false){
  const p=people[i]
  const match=showMatch&&state.matches.get(i)
  const score=match?`<span class="compatibility">${match.score}% match</span>`:''
- return `<div class="identity">${avatar(i)}<div><h3>${escape(p.name)||'Member'}${i===viewer?' · You':''}${score}</h3><small>${escape([p.stage,p.major].filter(Boolean).join(' · '))}</small></div>${button}</div>`
+ const name=escape(p.name)||'Member'
+ const heading=button&&showMatch?`<button type="button">${name}</button>`:name
+ return `<div class="identity">${avatar(i)}<div><h3>${heading}${i===viewer?' · You':''}${score}</h3><small>${escape([p.stage,p.major].filter(Boolean).join(' · '))}</small></div>${button}</div>`
 }
 function badge(p){
- const badges=[]
- roles.forEach((activity,index)=>{
-   if(!p.roles.includes(activity))return
-   badges.push(`<span class="badge b${index}">${icon(['mentor','learn','People'][index])}${activity}</span>`)
+ const badges=orderedPurposes(p).map(purpose=>{
+   const index=roles.indexOf(purpose)
+   return `<span class="badge b${index}">${icon(['mentor','learn','People','network'][index])}${purpose}</span>`
  })
  return badges.length?'<div class="badges">'+badges.join('')+'</div>':''
 }
@@ -111,12 +123,13 @@ function card(id,project){
  const saved=state.saved.includes(key)
  const button=`<button class="mark ${saved?'on':''}" aria-label="${saved?'Unsave':'Save'} ${escape(project?pitch.title:p.name)}" aria-pressed="${saved}" onclick="event.stopPropagation();save('${key}')">${icon('Saved')}</button>`
 
- return `<article onclick="${project?'viewProject':'openItem'}(${id})">
- ${identity(i,button,!project)}${project?projectBadge(pitch):badge(p)}
- ${project?'<h3 class="project">'+escape(pitch.title)+'</h3><div class="owner-role">'+escape(ownerRole(pitch))+' &middot; Owner</div>'+projectFit(pitch):''}
+ const content=`<article onclick="${project?'viewProject':'openItem'}(${id})">
+ ${identity(i,meetings.actions(id,pitch,button),!project)}${project?projectBadge(pitch):badge(p)}
+ ${project?'<h3 class="project"><button type="button">'+escape(pitch.title)+'</button></h3><div class="owner-role">'+escape(ownerRole(pitch))+' &middot; Owner</div>':''}
  <p>${escape(project?pitch.description:p.bio)}</p>
  ${project?pitch.openings.map(openingSummary).join(''):personSummary(p)}
- <button class="view">View ${project?'project':'profile'} ${icon('arrow')}</button></article>`
+ </article>`
+ return project?`<div class="project-card">${projectFit(pitch)}${content}</div>`:content
 }
 function save(key){
  persist('save',{key,saved:!state.saved.includes(key)},render)
@@ -130,8 +143,9 @@ function searchScore(words,person,pitches,project){
  const fields=[
    [5,person.name],
    [4,person.skills,person.interests,person.major,matchmaking.major(person.major)],
-   [3,person.bio,person.need,person.team,person.current,semesterCourses(person.current).map(c=>c.code.replace(' ',''))],
-   [2,person.stage,person.roles,person.goal,person.hobbies,person.goals]
+   [project?3:4,person.bio],
+   [3,person.team,person.current,semesterCourses(person.current).map(c=>c.code.replace(' ',''))],
+   [2,person.stage,orderedPurposes(person),person.hobbies,person.goals]
  ]
  for(const pitch of pitches){
    fields.push([project?5:3,pitch.title,ownerRole(pitch),pitch.tags,pitch.openings.map(o=>o.title)],
@@ -170,48 +184,76 @@ window.addEventListener('scroll',()=>{
 },{passive:true})
 
 function render(){
- if(page==='Connections')return
- const [major,levels,activities]=pickers.map(selectedValues)
+ if(page==='Messages'||page==='Study Groups')return
+ const [major,levels,purposes]=pickers.map(panel=>panel.hidden?[]:selectedValues(panel))
  const selectedMajors=major.map(matchmaking.major)
  const words=searchWords(query.value)
- const filters=JSON.stringify([page,major,levels,activities,words,selectedCourse,sectionFilter.value,selectedTags,recommendedOnly])
+ const filters=JSON.stringify([page,major,levels,purposes,words,selectedCourse,sectionFilter.value,selectedTags,recommendedOnly])
  // Keep the visible batch after a bookmark or a background ranking refresh.
  const limit=directory?.filters===filters?directory.limit:batchSize
  directory=null
  const groups=page==='Saved'?[false,true]:[page==='Projects']
- let html=page==='Projects'?projectToolbar()+projectTagFilters():matchPrompt()
+ let html=page==='Projects'?projectToolbar()+projectTagFilters():connectionsOnly?'':matchPrompt()
  let total=0
  for(const project of groups){
    const results=[]
-   const entries=project?rankedProjects():rankedPeople()
+   const mine=[]
+   let connectionCount=0
+   let discoveryCount=0
+   const entries=project?rankedProjects(page==='Projects'):rankedPeople()
    for(const item of entries){
      const p=project?people[item.owner]:item
      if(page==='Saved'&&!state.saved.includes((project?'p':'m')+item.id))continue
      if(selectedMajors.length&&!selectedMajors.includes(matchmaking.major(p.major)))continue
      if(levels.length&&!levels.includes(p.stage))continue
-     if(activities.length&&!activities.some(activity=>p.roles.includes(activity)))continue
+     if(purposes.length&&!orderedPurposes(p).some(purpose=>purposes.includes(purpose)))continue
      if(page!=='Projects'&&selectedCourse&&!semesterCourses(p.current).some(c=>
        c.code===selectedCourse&&(!sectionFilter.value||c.section===sectionFilter.value)))continue
-     if(project&&recommendedOnly&&!state.projectMatches.get(item.id)?.recommended)continue
+     const joined=page==='Projects'&&myProject(item)
+     if(project&&!joined&&recommendedOnly&&!state.projectMatches.get(item.id)?.recommended)continue
      if(project&&selectedTags.length&&!selectedTags.some(tag=>item.tags.includes(tag)))continue
      const score=words.length?searchScore(words,p,project?[item]:profileProjects(p.id).map(entry=>entry.pitch),project):0
-     if(score>=0)results.push({id:item.id,score})
+     if(score>=0){
+       if(page==='People'){
+         const connected=isConnected(item.id)
+         if(connected)connectionCount++
+         else discoveryCount++
+         if(connected!==connectionsOnly)continue
+       }
+       const section=joined?mine:results
+       section.push({id:item.id,score})
+     }
+   }
+   if(mine.length){
+     mine.sort((a,b)=>b.score-a.score)
+     html+=`<h2>My Projects <span class="count">${mine.length}</span></h2><div class="grid">${mine.map(({id})=>card(id,true)).join('')}</div>`
+     total+=mine.length
    }
    results.sort((a,b)=>b.score-a.score)
    const visible=page==='Saved'?results:results.slice(0,limit)
    total+=results.length
-   if(results.length)html+=`<h2>${page==='Saved'?'Saved ':''}${project?'Projects':'People'} <span class="count">${results.length}</span></h2><div class="grid ${project?'':'people-grid'}">${visible.map(({id})=>card(id,project)).join('')}</div>`
+   if(page==='People'){
+     html+=`<div class="people-switch">
+       <button aria-pressed="${!connectionsOnly}" onclick="go('People')">Find People <span class="count">${discoveryCount}</span></button>
+       <button aria-pressed="${connectionsOnly}" onclick="go('People','connections')">My Connections <span class="count">${connectionCount}</span></button>
+     </div>`
+   }else if(results.length||page==='Projects'){
+     const heading=page==='Projects'?'Find Projects':project?'Saved Projects':'Saved People'
+     html+=`<h2>${heading} <span class="count">${results.length}</span></h2>`
+   }
+   if(results.length)html+=`<div class="grid ${project?'':'people-grid'}">${visible.map(({id})=>card(id,project)).join('')}</div>`
    if(page!=='Saved'&&results.length>batchSize){
      directory={filters,results,project,limit}
      html+='<button class="outline more-results" onclick="appendCards()">Load more '+(project?'projects':'people')+'</button>'
    }
  }
  if(!total&&recommendedOnly)html+='<h2>No recommendations found</h2><p><button onclick="go(page)">Show all projects</button></p>'
- else if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page)">Clear search and selections</button></p>'
+ else if(!total&&connectionsOnly&&!state.people.some(p=>isConnected(p.id)))html+='<p>Your accepted connections will appear here.</p>'
+ else if(!total)html+=page==='Saved'&&!state.saved.length?'<h2>No bookmarks yet</h2><p>Use the bookmark on a person or project to save it here.</p>':'<h2>No matches</h2><p><button onclick="go(page,connectionsOnly?\'connections\':null)">Clear search and selections</button></p>'
  $('#results').innerHTML=html
  if(directory){
-   directory.grid=$('#results .grid')
    directory.more=$('.more-results')
+   directory.grid=directory.more.previousElementSibling
    if(limit>=directory.results.length)directory.more.remove()
  }
 }
@@ -248,20 +290,22 @@ function openItem(i,review=null){
    const url=profileUrl(p[key]||'')
    return url?`<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''
  }).join('')
- const keys=['need','interests','skills','team','hobbies','goals']
+ const keys=['interests','skills','team','hobbies','goals']
  const details=keys.filter(k=>p[k]).map(k=>{
    const value=['skills','interests'].includes(k)?'<div class="tags">'+profileTags(p[k]).map(tag=>'<span>'+escape(tag)+'</span>').join('')+'</div>':escape(p[k])
    return '<div class="detail"><b>'+fields[k]+'</b>'+value+'</div>'
  }).join('')
  const connection=state.messages[i]||state.incoming[i]
- const connected=connection?.status==='Accepted'
- const action=i===viewer?'edit()':connected?"dialog.close();go('Connections',"+Number(i)+")":connection?'syncDirectory()':'compose('+i+')'
+ const connected=isConnected(i)
+ const action=i===viewer?'edit()':connected?"dialog.close();go('Messages',"+Number(i)+")":connection?'syncDirectory()':'compose('+i+')'
  const text=i===viewer?'Edit profile':connected?'Chat':connection?'View request':'Connect'
  const projects=projectLinks(i)
+ const studyGroups=study.profileLinks(p)
  const controls=review?reviewControls(...review):`<div class="actions"><button class="primary" onclick="${action}">${text}</button>
  ${i===viewer?'<button class="outline" onclick="applications()">Applications</button><button onclick="signOut()">Log out</button>':''}</div>`
  show(`<div data-match-profile="${i}">${profileHeader(i)}</div><p>${escape(p.bio)}</p>${links?'<div class="links">'+links+'</div>':''}
- ${controls}${courseDetails(p)}${projects?'<div class="detail"><b>Projects</b>'+projects+'</div>':''}${details}`)
+ ${controls}${courseDetails(p)}${projects?'<div class="detail"><b>Projects</b>'+projects+'</div>':''}
+ ${studyGroups?'<div class="detail"><b>Study Groups</b>'+studyGroups+'</div>':''}${details}`)
 }
 function linkedInStatus(button,connected,message=''){
  button.disabled=connected
@@ -347,7 +391,8 @@ async function connectLinkedIn(button){
  }
 }
 function profileTags(value){
- return (value||'').split(',').map(tag=>tag.trim().replace(/\s+/g,' ')).filter(Boolean)
+ return (value||'').split(',').map(tag=>tag.trim().replace(/\s+/g,' ')
+   .replace(/(^|[\s/(-])\p{L}/gu,start=>start.toUpperCase())).filter(Boolean)
 }
 function setupProfileTags(root){
  const catalog=new Map()
@@ -359,7 +404,7 @@ function setupProfileTags(root){
  }
  for(const box of root.querySelectorAll('[data-profile-tags]')){
    const input=box.querySelector('input')
-   const selected=new Map()
+   let selected=new Map()
    const list=box.querySelector('.tags')
    const suggestions=box.querySelector('.suggestions')
    function draw(){
@@ -374,13 +419,22 @@ function setupProfileTags(root){
      }
      suggest()
    }
-   function add(value){
+   function add(value,initial=false){
+     const next=new Map(selected)
      for(const tag of profileTags(value)){
        const key=tag.toLowerCase()
-       selected.set(key,catalog.get(key)||tag)
+       next.set(key,catalog.get(key)||tag)
      }
+     // Keep older profiles editable without silently dropping their extra tags.
+     if(!initial&&next.size>5){
+       input.setCustomValidity('Choose up to five '+fields[input.name].toLowerCase()+'.')
+       input.reportValidity()
+       return false
+     }
+     selected=next
      input.value=''
      draw()
+     return true
    }
    function suggest(){
      suggestions.replaceChildren()
@@ -394,7 +448,23 @@ function setupProfileTags(root){
        const button=document.createElement('button')
        button.type='button'
        button.textContent=label
-       button.onclick=()=>{add(value);input.focus()}
+       // Commit a tap before keyboard dismissal can move or rebuild the choices.
+       function choose(){
+         if(suggestions.contains(button)&&add(value))input.focus({preventScroll:true})
+       }
+       let start
+       button.ontouchstart=event=>{start=event.touches.length===1?event.touches[0]:null}
+       button.ontouchmove=event=>{
+         const point=event.touches[0]
+         if(start&&Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)>10)start=null
+       }
+       button.addEventListener('touchend',event=>{
+         if(!start||!event.cancelable)return
+         event.preventDefault()
+         choose()
+       },{passive:false})
+       button.onmousedown=event=>event.preventDefault()
+       button.onclick=choose
        suggestions.append(button)
      }
      for(const key of matches)choice(catalog.get(key),catalog.get(key))
@@ -407,11 +477,8 @@ function setupProfileTags(root){
        add(input.value)
      }
    }
-   input.readTags=()=>{
-     add(input.value)
-     return [...selected.values()].join(', ')
-   }
-   add(input.value)
+   input.readTags=()=>add(input.value)?[...selected.values()].join(', '):null
+   add(input.value,true)
  }
 }
 const bioWordLimit=100
@@ -430,6 +497,11 @@ function setupBio(form){
  updateBioCount(input)
 }
 function profileControl(key,profile){
+   if(key==='visibility')return `<fieldset><legend>Show on my profile</legend>
+     <label><input type="checkbox" name="showProjects" ${profile.showProjects!=='false'?'checked':''}>Projects</label>
+     <label><input type="checkbox" name="showStudyGroups" ${profile.showStudyGroups==='true'?'checked':''}>Study groups</label>
+     <small>These settings apply to your profile and its preview. Members still appear on team and group rosters.</small>
+   </fieldset>`
    const label=fields[key]
    const value=profile[key]
    if(key==='current')return '<section class="coursework"></section>'
@@ -443,13 +515,13 @@ function profileControl(key,profile){
    let control='<input name="'+key+'" value="'+escape(value)+'">'
    if(key==='major')control=`<input name="major" list="major-options" placeholder="Select or enter your major" value="${escape(value)}"><datalist id="major-options">${majors.map(name=>'<option value="'+escape(name)+'"></option>').join('')}</datalist>`
    if(key==='interests'||key==='skills')return `<div data-profile-tags>
-     <label for="tags-${key}">${label}${key==='skills'?' (up to five)':''}</label>
-     <div class="tags"></div><input id="tags-${key}" name="${key}" value="${escape(value)}" placeholder="Type a tag and press Enter">
+     <label for="tags-${key}">${label} (up to five)</label>
+     <div class="tags"></div><input id="tags-${key}" name="${key}" value="${escape(value)}" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type to find or create a tag">
      <div class="suggestions"></div></div>`
    if(key in profileLinks)control=`<input name="${key}" inputmode="url" placeholder="https://" value="${escape(value)}">`
    if(key==='stage')control='<select name="stage">'+options(stages,'Unspecified',value)+'</select>'
    else if(key==='bio')control=`<textarea name="bio" aria-describedby="bio-count">${escape(value)}</textarea><small id="bio-count" aria-live="polite"></small>`
-   else if(['goals','need'].includes(key))control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
+   else if(key==='goals')control='<textarea name="'+key+'">'+escape(value)+'</textarea>'
    return '<label>'+label+control+'</label>'
 }
 function readProfile(form,keys){
@@ -460,10 +532,14 @@ function readProfile(form,keys){
  const values=new FormData(form)
  const data={}
  for(const key of keys){
+   if(key==='visibility'){
+     data.showProjects=String(values.has('showProjects'))
+     data.showStudyGroups=String(values.has('showStudyGroups'))
+     continue
+   }
    if(key==='goal'){
-     const selected=values.getAll('goal')
-     data.goal=selected.join('|')
-     data.roles=[...new Set(goals.filter(g=>selected.includes(g.name)).map(g=>g.role))]
+     data.roles=form.querySelector('.goal-list').readPurposes()
+     data.goal=data.roles.join('|')
      continue
    }
    if(key==='current'){
@@ -471,13 +547,15 @@ function readProfile(form,keys){
      if(data.current==null)return
      continue
    }
-   data[key]=form.elements[key]?.readTags?.()??values.get(key).trim()
-   let error=''
-   if(key in profileLinks&&data[key]&&!profileUrl(data[key]))error='Enter a valid website address.'
-   if(key==='skills'&&data.skills.split(',').filter(s=>s.trim()).length>5)error='Choose up to five skills.'
-   if(error){
+   if(key==='skills'||key==='interests'){
+     data[key]=form.elements[key].readTags()
+     if(data[key]==null)return
+     continue
+   }
+   data[key]=values.get(key).trim()
+   if(key in profileLinks&&data[key]&&!profileUrl(data[key])){
      const input=form.elements[key]
-     input.setCustomValidity(error)
+     input.setCustomValidity('Enter a valid website address.')
      input.oninput=()=>input.setCustomValidity('')
      input.reportValidity()
      return
@@ -486,8 +564,9 @@ function readProfile(form,keys){
  return data
 }
 function edit(){
- const keys=Object.keys(fields)
+ const keys=[...Object.keys(fields),'visibility']
  const controls=keys.map(key=>profileControl(key,people[viewer]))
+ controls.unshift('<button class="weekly-link" type="button" onclick="editWeeklyAvailability(this)">'+icon('meeting')+'<span>'+(supabase.weeklyAvailability.length?'Edit':'Set up')+' weekly availability</span></button>')
  show('<h2>Edit profile</h2><p>All fields are optional.</p><form>'+controls.join('')+'<div class="actions"><button class="primary">Save changes</button><button type="button" onclick="openItem(viewer)">Cancel</button></div></form>',()=>{
    const data=readProfile(dialog.querySelector('form'),keys)
    if(!data)return
@@ -500,6 +579,7 @@ function edit(){
    })
  })
  const form=dialog.querySelector('form')
+ setupPurposes(form,people[viewer])
  setupBio(form)
  setupProfileTags(dialog)
  setupCoursework(form,people[viewer])
@@ -528,7 +608,7 @@ function respondConnection(member,status){
  persist('connection',{member,status},()=>{
    if(status==='Accepted'){
      dialog.close()
-     go('Connections',Number(member))
+     go('Messages',Number(member))
    }else requests()
  })
 }
@@ -542,8 +622,8 @@ function personSummary(person){
  function tags(values){
    return values.length?'<div class="tags">'+values.map(value=>'<span>'+escape(value)+'</span>').join('')+'</div>':''
  }
- return group('I’m looking for',person.need?'<p>'+escape(person.need)+'</p>':'')+
-   group('Fields of interest',tags(interests))+
+ return group('Fields of interest',tags(interests))+
    group('Courses for Spring 2027',tags([...new Set(courses)].slice(0,5))||'<small>No courses listed</small>')+
-   group('Projects',projectLinks(person.id))
+   group('Projects',projectLinks(person.id))+
+   group('Study Groups',study.profileLinks(person))
 }

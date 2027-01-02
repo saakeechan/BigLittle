@@ -13,12 +13,16 @@ const meetingZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone
 function meetingTime(slot){
  return new Date(slot).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'})
 }
-function interviewSummary(app){
+function interviewSummary(app,pitch,role){
  const meet=app.interview
  if(!meet)return ''
+ const add=meet.chosen&&pitch&&Date.parse(meet.chosen)+meet.duration*60000>Date.now()?
+   calendarMenu({uid:'interview-'+pitch.id+'-'+pitch.openings.indexOf(role)+'-'+app.member,
+     title:'Interview · '+pitch.title,description:role.title+' · '+meet.mode+' interview through BigLittle',
+     location:meet.location,start:meet.chosen,minutes:meet.duration}):''
  return '<section class="opening-detail"><b>'+ (meet.chosen?'Interview scheduled':'Interview invitation')+'</b>'+
    (meet.chosen?'<p>'+escape(meetingTime(meet.chosen))+'</p>':'')+
-   '<p>'+meet.duration+' minutes · '+escape(meet.mode)+' · '+escape(meet.location)+'</p></section>'
+   '<p>'+meet.duration+' minutes · '+escape(meet.mode)+' · '+escape(meet.location)+'</p>'+add+'</section>'
 }
 function localDay(date){
  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
@@ -67,7 +71,14 @@ function offeredDays(meet,now=new Date()){
 function chooseInterview(id,index){
  const pitch=state.projects[id]
  const app=pitch.openings[index].applications.find(candidate=>candidate.member===viewer)
- const days=offeredDays(app.interview)
+ chooseOfferedTime(app.interview,{
+   title:'Choose an interview time',summary:`<p>${escape(pitch.title)}</p>${interviewSummary(app)}`,
+   confirmLabel:'Confirm interview',back:'<button onclick="applications()">Back to applications</button>',
+   submit:slot=>persist('book',{id,index,version:pitch.version,member:viewer,slot,viewerZone:meetingZone()},()=>applications())
+ })
+}
+function chooseOfferedTime(meet,options){
+ const days=offeredDays(meet)
  const available=[...days.values()].some(slots=>slots.length)
  const columns=Array.from(days,([day,slots])=>{
    const times=slots.map(slot=>{
@@ -76,15 +87,15 @@ function chooseInterview(id,index){
    }).join('')
    return '<section><strong>'+dateHeading(day)+'</strong>'+(times||'<small>No times</small>')+'</section>'
  }).join('')
- show(`<h2 class="interview-choice">Choose an interview time</h2><p>${escape(pitch.title)}</p>${interviewSummary(app)}
+ show(`<h2 class="interview-choice">${escape(options.title)}</h2>${options.summary}
    <p>Times in ${escape(meetingZone())}</p><form>
    <div class="offered-days">${columns}</div>
-   ${available?'<p><output>Select an available start time.</output></p><button class="primary">Confirm interview</button>':
-     '<p>'+(app.interview.weekly?'No times available in the next seven days.':'All offered times have passed.')+'</p>'}
-   </form><button onclick="applications()">Back to applications</button>`,data=>{
+   ${available?'<p><output>Select an available start time.</output></p><button class="primary">'+escape(options.confirmLabel)+'</button>':
+     '<p>'+(meet.weekly?'No times available in the next seven days.':'All offered times have passed.')+'</p>'}
+   </form>${options.back}`,data=>{
      if(!data.slot)return
-     if(Date.parse(data.slot)<=Date.now())return chooseInterview(id,index)
-     persist('book',{id,index,version:pitch.version,member:viewer,slot:data.slot,viewerZone:meetingZone()},()=>applications())
+     if(Date.parse(data.slot)<=Date.now())return chooseOfferedTime(meet,options)
+     options.submit(data.slot)
    })
  dialog.querySelector('form').onchange=e=>dialog.querySelector('output').textContent=meetingTime(e.target.value)
 }
@@ -178,13 +189,81 @@ function setupDatePicker(form,dates,today,refresh){
  drawMonth()
 }
 
+function editWeeklyAvailability(link){
+ const selected=new Set(supabase.weeklyAvailability)
+ const editor=document.createElement('dialog')
+ editor.innerHTML=`<form class="interview-schedule weekly-editor">
+   <h2>Weekly availability</h2>
+   <p>Drag or tap half-hour blocks in your local time (${escape(meetingZone())}). Only the times you choose to send are shared.</p>
+   <div class="time-grid"></div>
+   <div class="row"><output></output><button type="button" name="clear">Clear all</button>
+     <button type="button" name="cancel">Cancel</button><button class="primary">Save availability</button></div>
+   <small role="alert"></small></form>`
+ dialog.append(editor)
+ const form=editor.querySelector('form')
+ const grid=form.querySelector('.time-grid')
+ function count(){
+   form.querySelector('output').textContent=selected.size/2+' hours per week'
+ }
+ function draw(){
+   grid.replaceChildren()
+   drawTimeGrid(grid,weekdays,selected,0,48,true)
+   count()
+ }
+ draw()
+ enablePainting(grid,selected,count)
+ form.elements.clear.onclick=()=>{selected.clear();draw()}
+ form.elements.cancel.onclick=()=>editor.close()
+ editor.onclose=()=>editor.remove()
+ editor.oncancel=e=>{if(form.inert)e.preventDefault()}
+ form.onsubmit=async e=>{
+   e.preventDefault()
+   form.inert=true
+   try{
+     await supabase.saveAvailability(selected)
+     link.querySelector('span').textContent=selected.size?'Edit weekly availability':'Set up weekly availability'
+     editor.close()
+   }catch(error){
+     form.querySelector('[role=alert]').textContent=error.message
+   }finally{form.inert=false}
+ }
+ editor.showModal()
+}
+
+// Send bounded weeks through the existing dated-slot API, using local calendar days across DST.
+function datedAvailability(weekly,start,end){
+ const slots=[]
+ const cursor=new Date(start+'T12:00:00')
+ const last=new Date(end+'T12:00:00')
+ while(cursor<=last&&slots.length<=500){
+   const weekday=(cursor.getDay()+6)%7
+   for(const slot of weekly){
+     if(Math.floor(slot/48)!==weekday)continue
+     const time=new Date(cursor)
+     const row=slot%48
+     time.setHours(Math.floor(row/2),row%2*30,0,0)
+     if(time.getHours()*2+time.getMinutes()/30===row&&time.getTime()>Date.now())slots.push(time.toISOString())
+   }
+   cursor.setDate(cursor.getDate()+1)
+ }
+ return slots
+}
+
 function scheduleInterview(id,index,member){
  const pitch=state.projects[id]
  const previous=pitch.openings[index].applications.find(candidate=>candidate.member===member).interview
- const weekly=new Set(previous?.weekly||[])
+ offerAvailability({
+   heading:'Invite '+people[member].name+' to interview',description:pitch.title,previous,
+   submit:offer=>persist('invite',{id,index,member,version:pitch.version,...offer},()=>applications(id))
+ })
+}
+function offerAvailability({heading,description,previous,meeting=false,submit}){
+ const manual=new Set(previous?.weekly||[])
+ const profile=new Set(supabase.weeklyAvailability)
+ let weekly=manual
  const dated=new Set((previous?.slots||[]).filter(slot=>Date.parse(slot)>Date.now()).sort())
  const today=localDay(new Date())
- const zone=previous?.zone||meetingZone()
+ let zone=previous?.zone||meetingZone()
  const dates=new Set([...dated].map(slot=>localDay(new Date(slot))))
  function rowOf(slot){
    if(typeof slot==='number')return slot%48
@@ -197,18 +276,27 @@ function scheduleInterview(id,index,member){
  function hours(start,value){
    return Array.from({length:48},(_,i)=>`<option value="${i+start}" ${i+start===value?'selected':''}>${hourLabel(i+start)}</option>`).join('')
  }
- show(`<h2>Invite ${escape(people[member].name)} to interview</h2><p>${escape(pitch.title)}</p>
+ show(`<h2>${escape(heading)}</h2><p>${escape(description)}</p>
    <form class="interview-schedule">
      <div class="meeting-details">
        <label>Length (minutes)<input name="duration" type="number" min="5" max="240" required value="${previous?.duration||30}"></label>
        <label>Meeting type<select name="mode"><option>Online</option><option>In person</option></select></label>
        <label>Meeting link or location<input name="location" required maxlength="500" value="${escape(previous?.location)}"></label>
      </div>
-     <fieldset><legend>Offer interview start times</legend>
+     <fieldset><legend>Offer ${meeting?'meeting':'interview'} start times</legend>
        <div class="calendar-controls">
          <label>Calendar view<select name="format"><option>Week</option><option>Specific dates</option></select></label>
          <label>Start time<select name="startHour">${hours(0,first)}</select></label>
          <label>End time<select name="endHour">${hours(1,last)}</select></label>
+       </div>
+       <div class="calendar-controls weekly-options">
+         <label>Weekly availability<select name="source">
+           <option value="manual">${previous?.weekly?'Edit current times':'Enter manually'}</option>
+           <option value="profile" ${profile.size?'':'disabled'}>Use profile availability</option>
+         </select></label>
+         <label>Start date (optional)<input type="date" name="fromDate" min="${today}"></label>
+         <label>End date (optional)<input type="date" name="toDate" min="${today}"></label>
+         ${profile.size?'':'<small>Save weekly availability in Edit profile to reuse it here.</small>'}
        </div>
        <div class="availability">
          <p>Drag to mark or clear start times · <span id="hostZone"></span></p>
@@ -234,18 +322,40 @@ function scheduleInterview(id,index,member){
    </form>`,data=>{
      const repeat=data.format==='Week'
      const offered=activeSlots()
-     const slots=repeat?[]:offered.sort()
+     const bounded=repeat&&data.toDate
+     const slots=bounded?datedAvailability(offered,data.fromDate||today,data.toDate):repeat?[]:offered.sort()
+     if(bounded&&(!slots.length||slots.length>500))return alert('Choose a date range with 1 to 500 future start times.')
      if(!offered.length||slots.length>500){
        alert(repeat?'Choose at least one weekly start time.':'Choose between 1 and 500 future start times.')
        return
      }
-     const pattern=repeat?{weekly:offered.sort((a,b)=>a-b),zone}:{}
-     persist('invite',{id,index,member,version:pitch.version,duration:Number(data.duration),mode:data.mode,location:data.location.trim(),slots,...pattern},()=>applications(id))
+     const pattern=repeat&&!bounded?{weekly:offered.sort((a,b)=>a-b),zone}:{}
+     if(!data.location.trim())return alert('Enter a meeting link or location.')
+     submit({duration:Number(data.duration),mode:data.mode,location:data.location.trim(),slots,...pattern})
    })
  const form=dialog.querySelector('form')
  form.elements.mode.value=previous?.mode||'Online'
  const grid=form.querySelector('#timeGrid')
- const {startHour,endHour,format}=form.elements
+ const {startHour,endHour,format,source,fromDate,toDate}=form.elements
+ const weeklyOptions=form.querySelector('.weekly-options')
+ const ranges={manual:[first,last],profile:[0,48],dated:[first,last]}
+ let current=previous&&!previous.weekly?'dated':'manual'
+ function switchView(){
+   ranges[current]=[startHour.value,endHour.value]
+   current=format.value==='Week'?source.value:'dated'
+   weekly=source.value==='profile'?profile:manual
+   zone=weekly===profile?meetingZone():previous?.zone||meetingZone()
+   startHour.value=ranges[current][0]
+   endHour.value=ranges[current][1]
+   draw()
+ }
+ fromDate.onchange=()=>{
+   toDate.min=fromDate.value||today
+   toDate.required=!!fromDate.value
+   draw()
+ }
+ toDate.onchange=draw
+ source.onchange=switchView
  if(previous&&!previous.weekly)format.value='Specific dates'
  function activeSlots(){
    const repeat=format.value==='Week'
@@ -258,10 +368,13 @@ function scheduleInterview(id,index,member){
  function draw(){
    const repeat=format.value==='Week'
    const selected=repeat?weekly:dated
+   weeklyOptions.hidden=!repeat
+   for(const input of [source,fromDate,toDate])input.disabled=!repeat
    form.querySelector('.date-picker').hidden=repeat
    $('#dateCount').textContent=dates.size+' date'+(dates.size===1?'':'s')
    $('#hostZone').textContent=repeat?zone:meetingZone()
-   $('#dateHint').textContent=repeat?'Repeats weekly. Applicants see today and the next six days in their local time.':'Only marked times on selected dates will be sent.'
+   $('#dateHint').textContent=repeat?'Repeats weekly. Recipients see today and the next six days in their local time.':'Only marked times on selected dates will be sent.'
+   if(repeat&&(fromDate.value||toDate.value))$('#dateHint').textContent='Only future times through the end date are shared. Dates use your local time.'
    function count(){
      const n=activeSlots().length
      $('#slotCount').textContent=n+' start time'+(n===1?'':'s')+' selected'+(n<selected.size?' · '+(selected.size-n)+' hidden and excluded':'')
@@ -273,41 +386,8 @@ function scheduleInterview(id,index,member){
      grid.innerHTML='<p>Select dates on the calendar to mark your availability.</p>'
      return
    }
-   const axis=document.createElement('section')
-   axis.className='time-axis'
-   axis.append(document.createElement('strong'))
    const from=Number(startHour.value),to=Number(endHour.value)
-   for(let y=from;y<to;y++){
-     const tick=document.createElement('span')
-     tick.textContent=hourLabel(y)
-     axis.append(tick)
-   }
-   grid.append(axis)
-   days.forEach((key,x)=>{
-     const column=document.createElement('section')
-     const heading=document.createElement('strong')
-     heading.innerHTML=repeat?key:dateHeading(key)
-     column.append(heading)
-     for(let y=from;y<to;y++){
-       const button=document.createElement('button')
-       button.type='button'
-       button.x=x
-       button.y=y
-       let slot=x*48+y
-       if(!repeat){
-         const date=new Date(key+'T12:00:00')
-         date.setHours(Math.floor(y/2),y%2*30,0,0)
-         button.disabled=date<=new Date()||date.getHours()!==Math.floor(y/2)||localDay(date)!==key
-         slot=date.toISOString()
-       }
-       button.slotKey=slot
-       button.title=key+' '+hourLabel(y)
-       button.setAttribute('aria-label',button.title)
-       button.setAttribute('aria-pressed',selected.has(slot))
-       column.append(button)
-     }
-     grid.append(column)
-   })
+   drawTimeGrid(grid,days,selected,from,to,repeat)
    enablePainting(grid,selected,count)
    grid.scrollLeft=0
    grid.scrollTop=0
@@ -321,6 +401,44 @@ function scheduleInterview(id,index,member){
    if(+startHour.value>=+endHour.value)startHour.value=+endHour.value-1
    draw()
  }
- format.onchange=draw
+ format.onchange=switchView
  draw()
+}
+
+function drawTimeGrid(grid,days,selected,from,to,repeat){
+ const axis=document.createElement('section')
+ axis.className='time-axis'
+ axis.append(document.createElement('strong'))
+
+ for(let y=from;y<to;y++){
+   const tick=document.createElement('span')
+   tick.textContent=hourLabel(y)
+   axis.append(tick)
+ }
+ grid.append(axis)
+ days.forEach((key,x)=>{
+   const column=document.createElement('section')
+   const heading=document.createElement('strong')
+   heading.innerHTML=repeat?key:dateHeading(key)
+   column.append(heading)
+   for(let y=from;y<to;y++){
+     const button=document.createElement('button')
+     button.type='button'
+     button.x=x
+     button.y=y
+     let slot=x*48+y
+     if(!repeat){
+       const date=new Date(key+'T12:00:00')
+       date.setHours(Math.floor(y/2),y%2*30,0,0)
+       button.disabled=date<=new Date()||date.getHours()!==Math.floor(y/2)||localDay(date)!==key
+       slot=date.toISOString()
+     }
+     button.slotKey=slot
+     button.title=key+' '+hourLabel(y)
+     button.setAttribute('aria-label',button.title)
+     button.setAttribute('aria-pressed',selected.has(slot))
+     column.append(button)
+   }
+   grid.append(column)
+ })
 }

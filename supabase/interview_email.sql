@@ -27,7 +27,8 @@ begin
          headers:=jsonb_build_object('Authorization','Bearer '||trim(api_key),
            'Content-Type','application/json','Idempotency-Key',mail.id),
          body:=jsonb_build_object('from',trim(sender),'to',jsonb_build_array(mail.recipient),
-           'subject','BigLittle interview scheduled','text',mail.body),
+           'subject',case when mail.body like 'Meeting scheduled%' then 'BigLittle meeting scheduled'
+             else 'BigLittle interview scheduled' end,'text',mail.body),
          timeout_milliseconds:=15000)
    where id=mail.id;
  end loop;

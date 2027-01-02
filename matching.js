@@ -1,6 +1,6 @@
 // Score only signals the viewer provided. Missing candidate evidence earns no points.
 const matchmaking=(()=>{
- const weights={major:25,fields:23,description:20,help:15,intent:12,goals:2,hobbies:1}
+ const weights={major:25,fields:23,description:20,help:15,intent:35,goals:2,hobbies:1}
  const stop=new Set(`a about after all also am an and any are around as at be been build but by can could
    did do enjoy every find first for from get had has have he help here how if in
    instead interested into is it its just keep know learn like ll look looking love make
@@ -31,17 +31,28 @@ const matchmaking=(()=>{
    const description=terms(p.bio)
    const focus=new Set([...fields,...description])
    return {
-     major:major(p.major),fields,description,focus,roles:p.roles||[],
-     need:terms(p.need),skills:terms(p.skills),
+     major:major(p.major),fields,description,focus,roles:orderedPurposes(p),
+     interests:terms(p.interests),skills:terms(p.skills),
      goals:terms(p.goals),hobbies:terms(p.hobbies)
    }
  }
- function desiredRoles(p){
-   const byGoal={'Find a mentor':'Offering mentorship','Be a mentor':'Seeking mentorship',
-     'Join or start a project':'Collaborate','Collaborate on research':'Collaborate'}
-   const opposite={'Offering mentorship':'Seeking mentorship','Seeking mentorship':'Offering mentorship','Collaborate':'Collaborate'}
-   const desired=(p.goal||'').split('|').map(goal=>byGoal[goal]).filter(Boolean)
-   return desired.length?[...new Set(desired)]:(p.roles||[]).map(role=>opposite[role]).filter(Boolean)
+ function counterpart(role){
+   if(role==='Seeking mentorship')return 'Offering mentorship'
+   if(role==='Offering mentorship')return 'Seeking mentorship'
+   return role
+ }
+ // Give the viewer's order more weight than the peer's. Sum all compatible
+ // purposes, with an identical reciprocal order worth the full intent score.
+ function purposeFit(desired,roles){
+   if(!desired.length)return null
+   let matched=0,possible=0
+   desired.forEach((role,index)=>{
+     const priority=.55**index
+     const peerIndex=roles.indexOf(role)
+     possible+=priority*.8**index
+     if(peerIndex>=0)matched+=priority*.8**peerIndex
+   })
+   return matched/possible
  }
 
  // GTE-small gives even unrelated English text a substantial cosine similarity.
@@ -54,10 +65,10 @@ const matchmaking=(()=>{
 
  function rank(viewer,directory,scores={}){
    const target=features(viewer)
-   const desired=desiredRoles(viewer)
+   const desired=target.roles.map(counterpart)
    const candidates=directory.filter(p=>p.id!==viewer.id).map(p=>({id:p.id,...features(p)}))
    const matches=new Map()
-   if(!target.major&&!target.focus.size&&!target.need.size&&!target.skills.size)return matches
+   if(!target.major&&!target.focus.size&&!desired.length)return matches
 
    // Specific terms count more than words that appear across the directory.
    const labels=new Map()
@@ -66,7 +77,7 @@ const matchmaking=(()=>{
    }
    const frequency=new Map()
    for(const peer of candidates){
-     for(const word of new Set([...peer.focus,...peer.need,...peer.skills])){
+     for(const word of peer.focus){
        frequency.set(word,(frequency.get(word)||0)+1)
      }
    }
@@ -85,35 +96,28 @@ const matchmaking=(()=>{
      return .5*lexical+.5*semantic
    }
    const focusScore=calibrate(scores,'focus')
-   const giveScore=calibrate(scores,'give')
-   const receiveScore=calibrate(scores,'receive')
    const tagGive=calibrate(scores,'tagGive')
    const tagReceive=calibrate(scores,'tagReceive')
    for(const peer of candidates){
-     if(!peer.major&&!peer.focus.size&&!peer.need.size&&!peer.skills.size)continue
+     if(!peer.major&&!peer.focus.size&&!peer.roles.length)continue
      const semantic=scores[peer.id]||{}
      const focus=focusScore(semantic.focus)
      const sameMajor=target.major&&target.major===peer.major
      const compatible=desired.filter(role=>peer.roles.includes(role))
-     const relevant=compatible.length>0
-     const give=blend(overlap(target.skills,peer.need),giveScore(semantic.give))
-     const receive=blend(overlap(target.need,peer.skills),receiveScore(semantic.receive))
-     let help
-     const intent=relevant?compatible:desired
-     if(intent.length===1&&intent[0]==='Seeking mentorship')help=give
-     else if(intent.length===1&&intent[0]==='Offering mentorship')help=receive
-     else help=give===null||receive===null?give??receive:(give+receive)/2
-
-     const tagScores=[]
-     if(compatible.includes('Seeking mentorship'))tagScores.push(tagGive(semantic.tagGive))
-     if(compatible.includes('Offering mentorship'))tagScores.push(tagReceive(semantic.tagReceive))
-     const tagFit=tagScores.some(Number.isFinite)?Math.max(...tagScores):null
-     if(tagFit!==null)help=help===null?tagFit:.6*help+.4*tagFit
+     const intent=purposeFit(desired,peer.roles)
+     const helpScores=[]
+     if(compatible.includes('Seeking mentorship')&&target.skills.size&&peer.interests.size){
+       helpScores.push(blend(overlap(peer.interests,target.skills),tagGive(semantic.tagGive)))
+     }
+     if(compatible.includes('Offering mentorship')&&target.interests.size&&peer.skills.size){
+       helpScores.push(blend(overlap(target.interests,peer.skills),tagReceive(semantic.tagReceive)))
+     }
+     const help=helpScores.length?Math.max(...helpScores):null
      const signals={
        major:target.major?Number(sameMajor):null,
        fields:blend(overlap(target.fields,peer.focus),focus),
        description:blend(overlap(target.description,peer.focus),focus),
-       help,intent:desired.length?Number(relevant):null,
+       help,intent,
        goals:overlap(target.goals,peer.goals),
        hobbies:overlap(target.hobbies,peer.hobbies)
      }
@@ -125,16 +129,15 @@ const matchmaking=(()=>{
      }
      if(!available)continue
      // Sparse profiles get a more conservative percentage until more is known.
-     const roleFit=desired.length&&!relevant ? .68 : 1
+     const roleFit=intent===0 ? .68 : 1
      const score=Math.round(100*roleFit*points/Math.max(available,50))
      const reasons=[]
      if(sameMajor)reasons.push('Same major')
      const common=[...target.focus].filter(t=>peer.focus.has(t)).sort((a,b)=>frequency.get(a)-frequency.get(b))
      if(common.length)reasons.push('Shared topics include '+common.slice(0,3).map(word=>labels.get(word)).join(', '))
      else if(focus>=.55)reasons.push('Related fields and introductions')
-     if(tagFit>=.55)reasons.push('Mentor skills align with mentee interests')
-     else if(help>=.45)reasons.push('Relevant skills for the help requested')
-     if(relevant)reasons.push(peer.roles.find(role=>desired.includes(role)))
+     if(help>=.55)reasons.push('Mentor skills align with mentee interests')
+     reasons.push(...compatible)
      matches.set(peer.id,{score,reasons})
    }
    return matches
@@ -165,7 +168,7 @@ const matchmaking=(()=>{
    for(const pitch of projects){
      if(projectExpired(pitch)||pitch.owner===viewer.id)continue
      pitch.openings.forEach((role,index)=>{
-       if(filledCount(role)>=role.capacity)return
+       if(!admissionFor(role)||role.applications.some(a=>a.member===viewer.id))return
        const signals=scores[[pitch.id,pitch.version,index].join(':')]||{}
        const description=similarity(pitch.description,evidence.description(signals.description))
        const title=similarity(role.title,evidence.title(signals.title))
